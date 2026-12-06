@@ -23,7 +23,7 @@ Abre la PWA (en HTTPS, o por HTTP en la misma Wi‑Fi), elige un PDF o imagen, s
 
 ## Versión y acceso
 
-Versión actual: ver [CHANGELOG.md](CHANGELOG.md) y las notas de release del repositorio — https://rserrano285-svg.github.io/RS-PDF-Image-Translator-IOS/V9/
+Versión actual: **V9** (ver [CHANGELOG.md](CHANGELOG.md) y las notas de la versión en el repositorio) - https://rserrano285-svg.github.io/RS-PDF-Image-Translator-IOS/V9/
 
 Convención RS App: cada versión vive en su carpeta (`V1`...`V9`); la raíz y el `404.html` redirigen a la última. Las versiones anteriores se conservan y siguen accesibles por su ruta (`V8` sirve como respaldo).
 
