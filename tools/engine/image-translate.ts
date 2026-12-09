@@ -1,5 +1,5 @@
 import { ocrImage, type OcrLine, type OcrWord } from './ocr';
-import { detectLanguage, translateText, type Lang } from './translate';
+import { translateText, type Lang } from './translate';
 
 function loadImage(blob: Blob): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -735,7 +735,7 @@ function looksLikeText(str: string): boolean {
   if (!tokens.length) return false;
   const alpha = tokens.filter((t) => (t.match(/\p{L}/gu) ?? []).length >= 2 && /^[\p{L}\p{N}'’.,!?¿¡:;"“”()-]+$/u.test(t));
   const ratio = alpha.length / tokens.length;
-  if (detectLanguage(str) !== null && alpha.length >= 2 && ratio >= 0.6) return true;
+  if (alpha.length >= 2 && ratio >= 0.6) return true;
   const avgLen = alpha.reduce((acc, t) => acc + t.length, 0) / Math.max(1, alpha.length);
   return alpha.length >= 4 && ratio >= 0.8 && avgLen >= 4;
 }
@@ -743,7 +743,8 @@ function looksLikeText(str: string): boolean {
 export async function translateImageToCanvas(
   blob: Blob,
   to: Lang = 'es',
-  from = 'auto'
+  from = 'auto',
+  fontStyle = ''
 ): Promise<{ canvas: HTMLCanvasElement; text: string; ocrText: string }> {
   const img = await loadImage(blob);
   const canvas = document.createElement('canvas');
@@ -769,6 +770,12 @@ export async function translateImageToCanvas(
   const brightWords: OcrWord[] = dedupeOcrWords(bright.words);
   const words: OcrWord[] = dedupeOcrWords([...normal.words, ...inverted.words]);
   const ocrText = normal.lines.length ? normal.lines.map((l) => l.str).join('\n') : normal.text;
+  const engineFont = (size: number, headline: boolean, bold: boolean) => {
+    if (fontStyle === 'sans') return `${size}px Arial, Helvetica, sans-serif`;
+    if (fontStyle === 'serif') return `${size}px Georgia, "Times New Roman", serif`;
+    if (fontStyle === 'bold') return `bold ${size}px Arial, Helvetica, sans-serif`;
+    return headline ? FONT_HEADLINE(size) : FONT_NORMAL(size, bold);
+  };
   const translated: string[] = [];
   const doneBoxes: Rect[] = [];
   const bigAnchors: Array<{ x: number; y0: number; y1: number; med: number }> = [];
@@ -840,7 +847,7 @@ export async function translateImageToCanvas(
       // Usuarios, marcas y sitios ("SourceMessages", "@usuario", "sitio.com") no se traducen.
       if (isHandleOrBrand(full)) continue;
       // En un mapa, solo se traduce texto que parece una frase real (no "Gardena 91" ni restos de escudos de carretera).
-      if (mapMode && !relaxed && !(looksLikeText(full) || detectLanguage(full) !== null || /^\p{Lu}{6,}[!.?]?$/u.test(full) || /\d{1,2}:\d{2}/.test(full))) continue;
+      if (mapMode && !relaxed && !(looksLikeText(full) || /^\p{Lu}{6,}[!.?]?$/u.test(full) || /\d{1,2}:\d{2}/.test(full))) continue;
 
       // El color se lee de la imagen original: la de trabajo ya puede tener texto dibujado.
       const segments = colorSegments(p, sampleCtx);
@@ -917,7 +924,7 @@ export async function translateImageToCanvas(
         textMaxH1: Math.min(paraH * 1.12, canvas.height - p.y0 - 2),
         singleLine: paraH <= p.h * 1.6,
         base: Math.max(9, p.h * 1.2),
-        font: headline ? FONT_HEADLINE : (s) => FONT_NORMAL(s, p.h >= 24),
+        font: (s) => engineFont(s, headline, p.h >= 24),
         textX: align === 'center' ? cxPara - centeredW / 2 : p.x,
         textW: align === 'center' ? centeredW : availW,
         align,
@@ -1032,7 +1039,7 @@ export async function translateImageToCanvas(
   if (pool.length > 0) await processWords(pool, true, acceptHeadline, sourceCtx);
 
   if (!translated.length) {
-    throw new Error('No se pudo traducir la imagen: no se encontró texto legible o la traducción no cambió el texto.');
+    throw new Error(`No se pudo traducir la imagen: OCR ${words.length} palabras, ${translated.length} bloques traducidos. Revisa idioma o conexión.`);
   }
 
   return { canvas, text: translated.join('\n'), ocrText };

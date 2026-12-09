@@ -2,6 +2,17 @@
 
 Convención RS App: cada versión vive en su carpeta (`V1`, `V2`, …) y se registra aquí.
 
+## Corrección — PDF, mapas y timeouts (2026-12-09)
+
+- Los PDFs se generan desde el canvas ya traducido: chino, japonés, coreano, ruso, árabe e hindi salen igual en la vista previa y en el archivo guardado. Se quitó la capa de texto Helvetica.
+- Se eliminó el detector de idioma que siempre devolvía inglés y se regeneró `image-engine-v14.js`; las etiquetas de mapas vuelven a descartarse.
+- Cada proveedor de traducción tiene 8 s de timeout antes de probar el siguiente.
+- Se borró la ruta de imagen que ya no se usaba y el pie indica Motor v14. Caché del service worker `v18` en V8 y V9.
+- Si el OCR no detecta texto, la imagen se devuelve original con un aviso en vez de fallar sin dejar archivo para guardar.
+- El modo «Detectar idioma» usa solo inglés y español: con seis idiomas en un mismo worker, Tesseract devolvía cero palabras.
+- `tessedit_pageseg_mode` se pasa como número: el valor `'3'` como texto hacía que Tesseract devolviera texto vacío.
+- El selector «Estilo de letra» también se aplica a imágenes; antes solo cambiaba el PDF.
+
 ## Marca — RS PDF Image Translator (2026-12-02)
 
 - **iOS**: el nombre visible pasa a «RS PDF Image Translator» (título, cabecera, manifiesto y `apple-mobile-web-app-title`).
