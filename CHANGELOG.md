@@ -2,7 +2,16 @@
 
 Convención RS App: cada versión vive en su carpeta (`V1`, `V2`, …) y se registra aquí.
 
-## Corrección — PDF, mapas y timeouts (2026-12-09)
+## Corrección - Póster Manchester City y OCR de títulos (2026-12-09)
+
+- **Causa**: en carteles con tipografía de fantasía el modo automático (psm 3) no lee nada, y el texto curvo del escudo entra como basura ("UN Y E IDAD").
+- **Arreglo**: si la primera pasada encuentra menos de 8 palabras seguras, se repite en modo disperso (psm 11) con la máscara de texto claro; se descartan los glifos girados (ancho menor que el 20 % del alto).
+- La relectura de líneas vecinas sube de 36 a 96 px de alto: los títulos estilizados se leen completos.
+- Se unen los trozos que el OCR parte en una misma línea ("CHARG" + "ES" → "CHARGES") sin tocar palabras reales ni preposiciones.
+- `ocr.ts` ahora pasa las opciones al adaptador: antes se perdía `psm` y la etapa 2 corría siempre en modo automático.
+- Motor v15; caché del service worker `v19`. Se deja solo la carpeta `V9/` con sus archivos actuales.
+
+## Corrección - PDF, mapas y timeouts (2026-12-09)
 
 - Los PDFs se generan desde el canvas ya traducido: chino, japonés, coreano, ruso, árabe e hindi salen igual en la vista previa y en el archivo guardado. Se quitó la capa de texto Helvetica.
 - Se eliminó el detector de idioma que siempre devolvía inglés y se regeneró `image-engine-v14.js`; las etiquetas de mapas vuelven a descartarse.

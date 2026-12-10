@@ -5,10 +5,13 @@ export interface OcrWord {
 export interface OcrResult { text: string; lines: OcrLine[]; words: OcrWord[]; }
 
 declare global {
-  interface Window { __iosOcr?: (canvas: HTMLCanvasElement) => Promise<OcrResult>; }
+  interface Window { __iosOcr?: (canvas: HTMLCanvasElement, options?: { psm?: string; source?: string }) => Promise<OcrResult>; }
 }
 
-export async function ocrImage(image: Blob | HTMLCanvasElement): Promise<OcrResult> {
+export async function ocrImage(
+  image: Blob | HTMLCanvasElement,
+  options?: { psm?: string; source?: string }
+): Promise<OcrResult> {
   if (!window.__iosOcr) throw new Error('OCR no disponible en la PWA');
-  return window.__iosOcr(image as HTMLCanvasElement);
+  return window.__iosOcr(image as HTMLCanvasElement, options);
 }

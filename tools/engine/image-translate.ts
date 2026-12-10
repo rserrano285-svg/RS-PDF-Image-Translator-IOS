@@ -1,3 +1,4 @@
+// engine-version: 2026-12-09-poster (psm 11 para posters, relectura nitida y fusion de trozos)
 import { ocrImage, type OcrLine, type OcrWord } from './ocr';
 import { translateText, type Lang } from './translate';
 
@@ -581,7 +582,8 @@ interface ScaledOcr {
 async function ocrAtScale(
   canvas: HTMLCanvasElement,
   mode: 'normal' | 'invert' | 'bright',
-  source: string
+  source: string,
+  psm?: string
 ): Promise<ScaledOcr> {
   const scale = canvas.width >= 1600 ? 1 : Math.min(3, 1600 / Math.max(1, canvas.width));
   const work = document.createElement('canvas');
@@ -591,7 +593,7 @@ async function ocrAtScale(
   if (!wctx) throw new Error('Canvas no disponible');
   wctx.imageSmoothingQuality = 'high';
   wctx.drawImage(canvas, 0, 0, work.width, work.height);
-  const result = await ocrImage(mode === 'invert' ? invertedCopy(work) : mode === 'bright' ? brightTextMask(work) : work, { source });
+  const result = await ocrImage(mode === 'invert' ? invertedCopy(work) : mode === 'bright' ? brightTextMask(work) : work, psm ? { source, psm } : { source });
   const k = 1 / scale;
   return {
     text: result.text,
@@ -615,7 +617,8 @@ async function ocrRegion(
   textH: number,
   source: string
 ): Promise<OcrWord[]> {
-  const scale = Math.min(3, Math.max(0.5, 36 / Math.max(1, textH)));
+  // 96 px de alto: los títulos estilizados (pósters) se leen mucho mejor que a 36 px.
+  const scale = Math.min(4, Math.max(0.6, 96 / Math.max(1, textH)));
   const crop = document.createElement('canvas');
   crop.width = Math.max(1, Math.round(r.w * scale));
   crop.height = Math.max(1, Math.round(r.h * scale));
@@ -662,6 +665,32 @@ function medianOf(values: number[]): number {
   if (!values.length) return 0;
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[Math.floor(sorted.length / 2)];
+}
+
+/** Une trozos que el OCR partió en la misma línea ("CHARG" + "ES", "FO" + "UND"). */
+function fuseSplitWords(items: OcrWord[]): OcrWord[] {
+  const out: OcrWord[] = [];
+  for (const wd of [...items].sort((a, b) => a.x - b.x)) {
+    const prev = out[out.length - 1];
+    const gap = prev ? wd.x - (prev.x + prev.w) : Infinity;
+    const h = prev ? Math.max(prev.h, wd.h) : 1;
+    const caps = prev && /^\p{Lu}{2,}$/u.test(prev.str) && /^\p{Lu}{1,3}$/u.test(wd.str);
+    const lens = prev ? [prev.str.length, wd.str.length] : [0, 0];
+    const short = Math.max(...lens) >= 3 && Math.min(...lens) <= 2 && lens[0] + lens[1] <= 9;
+    const realWord = prev && (FUNCTION_WORDS.has(prev.str.toLowerCase()) || FUNCTION_WORDS.has(wd.str.toLowerCase()));
+    if (prev && caps && short && !realWord && gap <= h * 0.3) {
+      out[out.length - 1] = {
+        ...prev,
+        str: prev.str + wd.str,
+        w: wd.x + wd.w - prev.x,
+        y0: Math.min(prev.y0, wd.y0),
+        y1: Math.max(prev.y1, wd.y1),
+        h,
+        confidence: Math.min(prev.confidence ?? 100, wd.confidence ?? 100),
+      };
+    } else out.push(wd);
+  }
+  return out;
 }
 
 function overlapsMostly(a: OcrWord, b: OcrWord): boolean {
@@ -769,6 +798,14 @@ export async function translateImageToCanvas(
   const bright = await ocrAtScale(sourceCanvas, 'bright', from);
   const brightWords: OcrWord[] = dedupeOcrWords(bright.words);
   const words: OcrWord[] = dedupeOcrWords([...normal.words, ...inverted.words]);
+  // Póster o cartel con tipografía de fantasía: el modo automático (psm 3) a veces no lee nada.
+  // Si hay poco texto seguro, se repite en modo disperso (psm 11), que sí separa las líneas del cartel.
+  if (words.length < 8) {
+    const loose = await ocrAtScale(sourceCanvas, 'normal', from, '11');
+    for (const wd of loose.words) if (!words.some((o) => overlapsMostly(o, wd))) words.push(wd);
+    const looseBright = await ocrAtScale(sourceCanvas, 'bright', from, '11');
+    for (const wd of looseBright.words) if (!brightWords.some((o) => overlapsMostly(o, wd))) brightWords.push(wd);
+  }
   const ocrText = normal.lines.length ? normal.lines.map((l) => l.str).join('\n') : normal.text;
   const engineFont = (size: number, headline: boolean, bold: boolean) => {
     if (fontStyle === 'sans') return `${size}px Arial, Helvetica, sans-serif`;
@@ -832,6 +869,7 @@ export async function translateImageToCanvas(
         // rechazan bloques demasiado grandes (antes uno de esos borraba media foto).
         const medH = medianOf(p.items.map((i) => i.h));
         p.items = p.items.filter((i) => i.h >= medH * 0.6 && i.h <= medH * 1.6);
+        p.items = fuseSplitWords(p.items);
         if (!p.items.length) continue;
         p.x = Math.min(...p.items.map((i) => i.x));
         p.x1 = Math.max(...p.items.map((i) => i.x + i.w));
@@ -979,7 +1017,8 @@ export async function translateImageToCanvas(
   // aceptan las que parecen texto real; así se descartan logos, marcas de agua y pintura facial.
   const pool: OcrWord[] = [];
   for (const wd of [...words, ...brightWords]) {
-    if ((wd.confidence ?? 100) < 45 || wd.h < Math.max(26, canvas.height * 0.02) || wd.h > canvas.height * 0.12 || wd.w > canvas.width * 0.9) continue;
+    // w < h/5: glifo girado o vertical (texto curvo del escudo), no es una palabra.
+    if ((wd.confidence ?? 100) < 45 || wd.h < Math.max(26, canvas.height * 0.02) || wd.h > canvas.height * 0.12 || wd.w > canvas.width * 0.9 || wd.w < wd.h * 0.2) continue;
     if (!/^[^\p{L}]*[\p{L}'’-]{2,}[^\p{L}]{0,2}$/u.test(wd.str)) continue;
     if (coveredFraction({ x: wd.x, y: wd.y0, w: wd.w, h: wd.h }, doneBoxes) > 0.3) continue;
     if (pool.some((o) => overlapsMostly(o, wd))) continue;
@@ -1014,7 +1053,7 @@ export async function translateImageToCanvas(
         a.med,
         from
       )).filter(
-        (wd) => wd.h <= canvas.height * 0.12 && wd.w <= canvas.width * 0.9
+        (wd) => wd.h <= canvas.height * 0.12 && wd.w <= canvas.width * 0.9 && wd.w >= wd.h * 0.2
       );
       for (const g of groupWordLines(found, true)) {
         const gMed = medianOf(g.items.map((wd) => wd.h));
