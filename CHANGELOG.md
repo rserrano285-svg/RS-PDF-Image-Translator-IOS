@@ -8,7 +8,7 @@ Convención RS App: un solo número de versión, el de la app (`V12`). Cada camb
 - Se recuperan títulos detectados como una sola palabra, se filtra ruido del OCR y se mantiene el contenido no traducible como «GENIUS».
 - Las cajas de borrado y el texto traducido usan anclas fiables y compartidas entre renglones vecinos; así se protege el logo FDIC y se evita dejar palabras originales o desbordar el panel.
 - Se conserva la rotación de líneas individuales, sin girar párrafos multilínea.
-- La raíz y el `404.html` apuntan a V12; V11 se conserva hasta verificar el despliegue.
+- La raíz y el `404.html` apuntan a V12; V11 se retira tras verificar el despliegue en GitHub Pages.
 
 ## V11 - Renglones y formato de imagen (2026-12-10)
 
