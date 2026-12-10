@@ -1,13 +1,13 @@
 # Changelog — RS PDF Image Translator
 
-Convención RS App: un solo número de versión, el de la app (`V11`). Cada cambio sube a la V siguiente y actualiza carpeta, raíz, `404.html`, README, etiqueta, caché y este archivo. El motor se llama siempre `image-engine.js`, sin número propio.
+Convención RS App: un solo número de versión, el de la app (`V11`). Cada cambio sube a la V siguiente y actualiza carpeta, raíz, `404.html`, README, etiqueta y caché. Tras validar la versión nueva se eliminan las carpetas y cachés anteriores. El motor se llama siempre `image-engine.js`, sin número propio.
 
 ## V11 - Renglones y formato de imagen (2026-12-10)
 
 - Se corrige el solapamiento en documentos densos: cada línea detectada por OCR se traduce y dibuja por separado, con concurrencia limitada.
 - Los bloques cercanos solo se fusionan cuando el texto de abajo continúa una frase en minúscula; encabezados y viñetas quedan separados.
 - La salida conserva JPEG, PNG o WebP. Si el navegador no puede codificar el formato solicitado o el original usa otro formato, se exporta como PNG con la extensión correspondiente.
-- V10 se conserva temporalmente para instalaciones guardadas en la pantalla de inicio; la raíz y los enlaces nuevos llevan a V11.
+- Tras validar V11 en GitHub Pages, se retira V10 y su caché; la raíz y los enlaces llevan a V11.
 
 ## V10 - Unificación de versión y formato del póster (2026-12-09)
 

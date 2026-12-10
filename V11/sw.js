@@ -15,7 +15,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
       .then((names) => Promise.all(names.filter((n) => n !== CACHE && (
-        (n.startsWith('pdf-translator-v') && n !== 'pdf-translator-v10') ||
+        n.startsWith('pdf-translator-v') ||
         n.startsWith('pdf-image-translator-ios-')
       )).map((n) => caches.delete(n))))
       .then(() => self.clients.claim())
