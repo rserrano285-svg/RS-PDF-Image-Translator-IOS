@@ -811,7 +811,7 @@
         const r = await window.ImageEngine.translateImageIOS(file, to, name, fontStyleSelect.value);
         return { blob: r.blob, name: r.name, previews: [r.preview], notice: null };
       } catch (e) {
-        return { blob: file, name, previews: [], notice: { text: 'No se detectó texto legible o la traducción no cambió; se devuelve la imagen original.', cls: 'error' } };
+        return { blob: file, name, previews: [], notice: { text: 'No se pudo traducir la imagen: ' + (e && e.message ? e.message : 'error desconocido'), cls: 'error' } };
       }
     }
 
