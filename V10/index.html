@@ -13,7 +13,7 @@
   <meta name="description" content="Traduce PDFs e imágenes en tu iPhone conservando el formato original.">
   <title>RS PDF Image Translator</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="apple-touch-icon-v8.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <style>
   :root{--brand:#3b82f6;--brand2:#2563eb;--glass:rgba(255,255,255,.72);--glass2:rgba(255,255,255,.92);--line:rgba(15,23,42,.10);--ink:#0f172a;--muted:#64748b;--danger:#dc2626;--ok:#16a34a;color-scheme:light}
   html[data-theme="dark"]{--brand:#60a5fa;--brand2:#93c5fd;--glass:rgba(255,255,255,.045);--glass2:rgba(255,255,255,.07);--line:rgba(255,255,255,.09);--ink:#e8eef7;--muted:#91a2b8;--danger:#ff6b6b;--ok:#4ade80;color-scheme:dark}
@@ -63,7 +63,7 @@
   </style>
   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
-  <script src="image-engine-v16.js"></script>
+  <script src="image-engine.js"></script>
   <script type="module">
     import * as pdfjsLib from 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs';
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
@@ -512,7 +512,7 @@
       return new Blob([await doc.save()],{type:'application/pdf'});
     }
 
-    // ---- V8: conservar el color de cada palabra y el formato de la imagen ----
+    // ---- Conservar el color de cada palabra y el formato de la imagen ----
     // Color dominante de una zona. Con exclude se obtiene el color de la tinta
     // (lo que no es fondo); sin exclude, el color del fondo real.
     function wModeColor(ctx, x, y, w, h, exclude, tol) {
@@ -943,7 +943,7 @@
     </section>
 
     <footer>
-      <span>RS PDF Image Translator · Motor v16</span>
+      <span>RS PDF Image Translator · V10</span>
       <span>Conserva colores y formato al traducir imágenes. Versiones: notas del repositorio.</span>
       <span><a href="https://github.com/rserrano285-svg/RS-PDF-Image-Translator-IOS" target="_blank" rel="noopener noreferrer">Repositorio en GitHub</a> · <a href="https://paypal.me/rene285serrano" target="_blank" rel="noopener noreferrer">Donar / Apoyar El Proyecto ♥</a></span>
     </footer>

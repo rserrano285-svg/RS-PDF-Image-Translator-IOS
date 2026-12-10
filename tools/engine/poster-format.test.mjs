@@ -1,9 +1,9 @@
-// v16: se descarta el texto del escudo y se calcula la inclinación de cada línea.
+// Se descarta el texto del escudo y se calcula la inclinación de cada línea.
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 
-const code = readFileSync(new URL('../../V9/image-engine-v16.js', import.meta.url), 'utf8');
+const code = readFileSync(new URL('../../V10/image-engine.js', import.meta.url), 'utf8');
 const ctx = vm.createContext({ window: {}, document: {}, console });
 vm.runInContext(code + ';this.f = ImageEngine.fuseSplitWords;this.c = ImageEngine.isCrestText;this.a = ImageEngine.lineAngle;', ctx);
 const { f: fuse, c: crest, a: angle } = ctx;
@@ -26,4 +26,4 @@ assert.ok(Math.abs(angle([w('A', 0, 110), w('B', 100, 0)])) <= 0.35);
 assert.equal(fuse([w('CHARG', 0, 0), w('ES', 58, 0)]).map((o) => o.str).join(' '), 'CHARGES');
 assert.equal(fuse([w('FOUND', 0, 0), w('GUILTY', 70, 0)]).map((o) => o.str).join(' '), 'FOUND GUILTY');
 
-console.log('poster-v16.test OK');
+console.log('poster-format.test OK');

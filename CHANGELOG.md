@@ -1,13 +1,13 @@
 # Changelog — RS PDF Image Translator
 
-Convención RS App: cada versión vive en su carpeta (`V1`, `V2`, …) y se registra aquí.
+Convención RS App: un solo número de versión, el de la app (`V10`). Cada cambio sube a la V siguiente y actualiza carpeta, raíz, `404.html`, README, etiqueta, caché y este archivo. El motor se llama siempre `image-engine.js`, sin número propio.
 
-## Corrección - Formato del póster (escudo, blanco e inclinación) (2026-12-09)
+## V10 - Unificación de versión y formato del póster (2026-12-09)
 
 - Se descarta el texto pequeño y aislado de la mitad superior (el texto curvo del escudo del club): antes se traducía y aparecía como "UN Y E / IDAD" o "Ciudad" dentro del círculo.
 - Sobre fondo oscuro la traducción se dibuja **en blanco**, no en el negro que se muestreaba del sombreado 3D de las letras.
 - Cada bloque se dibuja con la **inclinación de su línea original** (centro de la primera y última palabra, máximo 20°), en vez de siempre horizontal.
-- Motor v16; caché del service worker `v20`. Se retira `image-engine-v15.js`.
+- Se unifica la numeración: la app pasa a `V10/`, el motor es `image-engine.js` (sin número) y la interfaz dice V10. Caché del service worker `pdf-translator-v10`. Se retiran `V9/`, los motores numerados y los iconos con `-v8`.
 
 ## Corrección - Póster Manchester City y OCR de títulos (2026-12-09)
 

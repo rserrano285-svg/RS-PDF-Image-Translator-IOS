@@ -1,4 +1,4 @@
-/* engine-version: 2026-12-09-poster-v16 (sin escudo, texto blanco y con la inclinacion original) */
+/* engine-version: 2026-12-09-poster (sin escudo, texto blanco y con la inclinacion original) */
 var ImageEngine=(()=>{
 async function ocrImage(image, options) {
     if (!window.__iosOcr)

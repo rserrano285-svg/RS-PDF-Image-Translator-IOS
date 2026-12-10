@@ -23,9 +23,9 @@ Abre la PWA (en HTTPS, o por HTTP en la misma Wi‑Fi), elige un PDF o imagen, s
 
 ## Versión y acceso
 
-Versión actual: **V9** (ver [CHANGELOG.md](CHANGELOG.md) y las notas de la versión en el repositorio) - https://rserrano285-svg.github.io/RS-PDF-Image-Translator-IOS/V9/
+Versión actual: **V10** (ver [CHANGELOG.md](CHANGELOG.md) y las notas de la versión en el repositorio) - https://rserrano285-svg.github.io/RS-PDF-Image-Translator-IOS/V10/
 
-Convención RS App: cada versión vive en su carpeta (`V1`...`V9`). La raíz y el `404.html` redirigen a `V9/`, la única versión publicada; al subir una versión nueva se retiran las carpetas anteriores.
+Convención RS App: hay **un solo número de versión**, el de la app (`V10`). Al cambiar algo se sube a la V siguiente (`V11`, `V12`…): se renombra la carpeta, se actualizan la raíz, el `404.html`, el `README.md`, el `CHANGELOG.md`, la etiqueta de la interfaz y el caché del service worker, y se retiran las versiones anteriores. El motor siempre se llama `image-engine.js`, sin número propio; dentro de cada carpeta los iconos y los archivos tampoco llevan número.`
 
 Los cambios de cada versión están en [CHANGELOG.md](CHANGELOG.md).
 
