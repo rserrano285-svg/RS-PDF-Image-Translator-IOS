@@ -1089,14 +1089,15 @@ export async function translateImageToCanvas(
       const y1 = dir === 'above' ? Math.max(0, Math.round(a.y0) - gapPx) : Math.min(canvas.height, Math.round(a.y1) + reach);
       if (y1 - y0 < 12 || canvas.width - x0 < 20) continue;
       // eslint-disable-next-line no-await-in-loop
-      const found: OcrWord[] = (await ocrRegion(
+      const nearby = await ocrRegion(
         ocrCanvasFor('secondary', canvas, sourceCanvas),
         { x: x0, y: y0, w: canvas.width - x0, h: y1 - y0 },
         a.med,
         from
-      )).filter(
+      );
+      const found: OcrWord[] = nearby.filter(
         (wd) => wd.h <= canvas.height * 0.12 && wd.w <= canvas.width * 0.9 && wd.w >= wd.h * 0.2 &&
-          !isCrestText(wd, found, canvas.height)
+          !isCrestText(wd, nearby, canvas.height)
       );
       for (const g of groupWordLines(found, true)) {
         const gMed = medianOf(g.items.map((wd) => wd.h));
