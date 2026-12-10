@@ -2,6 +2,13 @@
 
 Convención RS App: cada versión vive en su carpeta (`V1`, `V2`, …) y se registra aquí.
 
+## Corrección - Formato del póster (escudo, blanco e inclinación) (2026-12-09)
+
+- Se descarta el texto pequeño y aislado de la mitad superior (el texto curvo del escudo del club): antes se traducía y aparecía como "UN Y E / IDAD" o "Ciudad" dentro del círculo.
+- Sobre fondo oscuro la traducción se dibuja **en blanco**, no en el negro que se muestreaba del sombreado 3D de las letras.
+- Cada bloque se dibuja con la **inclinación de su línea original** (centro de la primera y última palabra, máximo 20°), en vez de siempre horizontal.
+- Motor v16; caché del service worker `v20`. Se retira `image-engine-v15.js`.
+
 ## Corrección - Póster Manchester City y OCR de títulos (2026-12-09)
 
 - **Causa**: en carteles con tipografía de fantasía el modo automático (psm 3) no lee nada, y el texto curvo del escudo entra como basura ("UN Y E IDAD").

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 
-const file = new URL('../../V9/image-engine-v15.js', import.meta.url);
+const file = new URL('../../V9/image-engine-v16.js', import.meta.url);
 const ctx = vm.createContext({ window: {}, document: {}, console });
 vm.runInContext(readFileSync(file, 'utf8') + ';this.f = ImageEngine.fuseSplitWords;', ctx);
 

@@ -1,4 +1,4 @@
-/* engine-version: 2026-12-09-poster (psm 11 para posters, relectura nitida y fusion de trozos) */
+/* engine-version: 2026-12-09-poster-v16 (sin escudo, texto blanco y con la inclinacion original) */
 var ImageEngine=(()=>{
 async function ocrImage(image, options) {
     if (!window.__iosOcr)
@@ -587,6 +587,24 @@ function medianOf(values) {
     const sorted = [...values].sort((a, b) => a - b);
     return sorted[Math.floor(sorted.length / 2)];
 }
+function isCrestText(wd, all, height) {
+    const cy = (wd.y0 + wd.y1) / 2;
+    if (cy > height * 0.5 || wd.h > height * 0.08)
+        return false;
+    return !all.some((o) => o !== wd && Math.abs((o.y0 + o.y1) / 2 - cy) <= wd.h * 0.9);
+}
+function lineAngle(items) {
+    if (items.length < 2)
+        return 0;
+    const sorted = [...items].sort((a, b) => a.x - b.x);
+    const a = sorted[0];
+    const b = sorted[sorted.length - 1];
+    const dx = b.x + b.w / 2 - (a.x + a.w / 2);
+    if (dx < 10)
+        return 0;
+    const dy = (b.y0 + b.y1) / 2 - (a.y0 + a.y1) / 2;
+    return Math.max(-0.35, Math.min(0.35, Math.atan2(dy, dx)));
+}
 function fuseSplitWords(items) {
     const out = [];
     for (const wd of [...items].sort((a, b) => a.x - b.x)) {
@@ -690,13 +708,21 @@ async function translateImageToCanvas(blob, to = 'es', from = 'auto', fontStyle 
     const words = dedupeOcrWords([...normal.words, ...inverted.words]);
     if (words.length < 8) {
         const loose = await ocrAtScale(sourceCanvas, 'normal', from, '11');
-        for (const wd of loose.words)
+        const allLoose = [...normal.words, ...inverted.words, ...loose.words];
+        for (const wd of loose.words) {
+            if (isCrestText(wd, allLoose, canvas.height))
+                continue;
             if (!words.some((o) => overlapsMostly(o, wd)))
                 words.push(wd);
+        }
         const looseBright = await ocrAtScale(sourceCanvas, 'bright', from, '11');
-        for (const wd of looseBright.words)
+        const allBright = [...bright.words, ...looseBright.words];
+        for (const wd of looseBright.words) {
+            if (isCrestText(wd, allBright, canvas.height))
+                continue;
             if (!brightWords.some((o) => overlapsMostly(o, wd)))
                 brightWords.push(wd);
+        }
     }
     const ocrText = normal.lines.length ? normal.lines.map((l) => l.str).join('\n') : normal.text;
     const engineFont = (size, headline, bold) => {
@@ -829,6 +855,7 @@ async function translateImageToCanvas(blob, to = 'es', from = 'auto', fontStyle 
                 textW: align === 'center' ? centeredW : availW,
                 align,
                 lineFactor: align === 'center' ? Math.min(1.3, Math.max(1.1, (paraH / Math.max(1, p.lines?.length ?? 1)) / Math.max(1, p.h * 1.05))) : 1.1,
+                angle: lineAngle(p.items),
                 runs,
             });
         }
@@ -856,13 +883,25 @@ async function translateImageToCanvas(blob, to = 'es', from = 'auto', fontStyle 
             doneBoxes.push({ x: job.boxX, y: job.boxY, w: job.boxW, h: job.boxH });
             if (!relaxed && job.base / 1.2 >= 26)
                 bigAnchors.push({ x: job.textX, y0: job.textTop, y1: job.textTop + job.textMaxH1 / 1.12, med: job.base / 1.2 });
+            const runs = luminance(backgrounds[index]) < 0.55
+                ? job.runs.map((r) => ({ ...r, color: { r: 255, g: 255, b: 255 } }))
+                : job.runs;
+            const pivotX = job.textX + job.textW / 2;
+            const pivotY = job.textTop + job.base * 0.6;
+            ctx.save();
+            if (Math.abs(job.angle) > 0.03) {
+                ctx.translate(pivotX, pivotY);
+                ctx.rotate(job.angle);
+                ctx.translate(-pivotX, -pivotY);
+            }
             let maxH = job.textMaxH;
             if (job.singleLine) {
-                const oneLine = drawFlow(ctx, job.runs, job.textX, job.textTop, job.textW, job.textMaxH1, job.base, backgrounds[index], job.font, true, { align: job.align, lineFactor: job.lineFactor });
+                const oneLine = drawFlow(ctx, runs, job.textX, job.textTop, job.textW, job.textMaxH1, job.base, backgrounds[index], job.font, true, { align: job.align, lineFactor: job.lineFactor });
                 if (oneLine >= job.base * 0.7)
                     maxH = job.textMaxH1;
             }
-            drawFlow(ctx, job.runs, job.textX, job.textTop, job.textW, maxH, job.base, backgrounds[index], job.font, false, { align: job.align, lineFactor: job.lineFactor });
+            drawFlow(ctx, runs, job.textX, job.textTop, job.textW, maxH, job.base, backgrounds[index], job.font, false, { align: job.align, lineFactor: job.lineFactor });
+            ctx.restore();
         });
     };
     if (words.length > 0)
@@ -870,6 +909,8 @@ async function translateImageToCanvas(blob, to = 'es', from = 'auto', fontStyle 
     const pool = [];
     for (const wd of [...words, ...brightWords]) {
         if ((wd.confidence ?? 100) < 45 || wd.h < Math.max(26, canvas.height * 0.02) || wd.h > canvas.height * 0.12 || wd.w > canvas.width * 0.9 || wd.w < wd.h * 0.2)
+            continue;
+        if (isCrestText(wd, [...words, ...brightWords], canvas.height))
             continue;
         if (!/^[^\p{L}]*[\p{L}'’-]{2,}[^\p{L}]{0,2}$/u.test(wd.str))
             continue;
@@ -899,7 +940,8 @@ async function translateImageToCanvas(blob, to = 'es', from = 'auto', fontStyle 
             const y1 = dir === 'above' ? Math.max(0, Math.round(a.y0) - gapPx) : Math.min(canvas.height, Math.round(a.y1) + reach);
             if (y1 - y0 < 12 || canvas.width - x0 < 20)
                 continue;
-            const found = (await ocrRegion(ocrCanvasFor('secondary', canvas, sourceCanvas), { x: x0, y: y0, w: canvas.width - x0, h: y1 - y0 }, a.med, from)).filter((wd) => wd.h <= canvas.height * 0.12 && wd.w <= canvas.width * 0.9 && wd.w >= wd.h * 0.2);
+            const found = (await ocrRegion(ocrCanvasFor('secondary', canvas, sourceCanvas), { x: x0, y: y0, w: canvas.width - x0, h: y1 - y0 }, a.med, from)).filter((wd) => wd.h <= canvas.height * 0.12 && wd.w <= canvas.width * 0.9 && wd.w >= wd.h * 0.2 &&
+                !isCrestText(wd, found, canvas.height));
             for (const g of groupWordLines(found, true)) {
                 const gMed = medianOf(g.items.map((wd) => wd.h));
                 const text = g.items.map((wd) => wd.str).join(' ');
@@ -941,5 +983,5 @@ async function translateImageIOS(blob, to, name, fontStyle = '') {
     return { blob: out, text: result.text, ocrText: result.ocrText, name, preview };
 }
 
-return { translateImageIOS, fuseSplitWords };
+return { translateImageIOS, fuseSplitWords, isCrestText, lineAngle };
 })();
