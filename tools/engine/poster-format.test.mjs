@@ -21,6 +21,7 @@ assert.equal(angle([w('FO', 0, 100), w('UND', 100, 100)]), 0);
 assert.ok(angle([w('FO', 0, 110), w('UND', 100, 90)]) < -0.1);
 assert.ok(angle([w('FO', 0, 90), w('UND', 100, 110)]) > 0.1);
 assert.ok(Math.abs(angle([w('A', 0, 110), w('B', 100, 0)])) <= 0.35);
+assert.equal(angle([w('The', 0, 0), w('FDIC', 100, 80)], 2), 0, 'a multi-line paragraph must not be rotated as one line');
 
 // La fusión de trozos sigue funcionando.
 assert.equal(fuse([w('CHARG', 0, 0), w('ES', 58, 0)]).map((o) => o.str).join(' '), 'CHARGES');

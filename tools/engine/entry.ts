@@ -5,7 +5,9 @@ import {
   lineAngle,
   mergeOverlappingParagraphs,
   normalizeImageOutputType,
+  normalizeOcrLines,
   preserveTextLineBlocks,
+  shouldUseLineBlocks,
   translateImageToCanvas,
 } from './image-translate';
 
@@ -16,7 +18,9 @@ export {
   lineAngle,
   mergeOverlappingParagraphs,
   normalizeImageOutputType,
+  normalizeOcrLines,
   preserveTextLineBlocks,
+  shouldUseLineBlocks,
 };
 
 export function translatedImageName(name: string, type: string): string {

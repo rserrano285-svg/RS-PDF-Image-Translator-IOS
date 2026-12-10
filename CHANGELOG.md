@@ -1,6 +1,14 @@
 # Changelog — RS PDF Image Translator
 
-Convención RS App: un solo número de versión, el de la app (`V11`). Cada cambio sube a la V siguiente y actualiza carpeta, raíz, `404.html`, README, etiqueta y caché. Tras validar la versión nueva se eliminan las carpetas y cachés anteriores. El motor se llama siempre `image-engine.js`, sin número propio.
+Convención RS App: un solo número de versión, el de la app (`V12`). Cada cambio sube a la V siguiente y actualiza carpeta, raíz, `404.html`, README, etiqueta y caché. Tras validar la versión nueva se eliminan las carpetas y cachés anteriores. El motor se llama siempre `image-engine.js`, sin número propio.
+
+## V12 - Traducción de capturas y texto alineado (2026-12-10)
+
+- Las capturas con muchas líneas se traducen renglón por renglón para conservar la alineación y evitar bloques inclinados o desproporcionados.
+- Se recuperan títulos detectados como una sola palabra, se filtra ruido del OCR y se mantiene el contenido no traducible como «GENIUS».
+- Las cajas de borrado y el texto traducido usan anclas fiables y compartidas entre renglones vecinos; así se protege el logo FDIC y se evita dejar palabras originales o desbordar el panel.
+- Se conserva la rotación de líneas individuales, sin girar párrafos multilínea.
+- La raíz y el `404.html` apuntan a V12; V11 se conserva hasta verificar el despliegue.
 
 ## V11 - Renglones y formato de imagen (2026-12-10)
 
