@@ -1,4 +1,4 @@
-const CACHE = 'pdf-translator-root-v10';
+const CACHE = 'pdf-translator-root-v11';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

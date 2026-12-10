@@ -7,7 +7,8 @@ Es una aplicación **separada** de `RS Video Translator iOS` (video) y de `RS-PD
 ## Qué hace
 
 - **PDF**: renderiza cada página con `pdf.js`, traduce las líneas, tapa el texto original con su color de fondo y dibuja la traducción sobre la página; luego genera un PDF nuevo con `pdf-lib`. Conserva diagramas, imágenes y layout.
-- **Imágenes**: reconoce el texto con `tesseract.js`, lo traduce y lo dibuja sobre la imagen, manteniendo el tipo de imagen original.
+- **Imágenes**: reconoce el texto con `tesseract.js`, lo traduce y lo dibuja sobre la imagen, manteniendo JPEG, PNG o WebP; otros formatos se guardan como PNG.
+- En documentos densos, conserva los renglones y las viñetas para evitar que el texto traducido se encime.
 - 16 idiomas de destino, tema claro/oscuro, vista previa antes de guardar y límite de 20 páginas pensado para iPhone.
 
 ## Uso
@@ -23,9 +24,9 @@ Abre la PWA (en HTTPS, o por HTTP en la misma Wi‑Fi), elige un PDF o imagen, s
 
 ## Versión y acceso
 
-Versión actual: **V10** (ver [CHANGELOG.md](CHANGELOG.md) y las notas de la versión en el repositorio) - https://rserrano285-svg.github.io/RS-PDF-Image-Translator-IOS/V10/
+Versión actual: **V11** (ver [CHANGELOG.md](CHANGELOG.md) y las notas de la versión en el repositorio) - https://rserrano285-svg.github.io/RS-PDF-Image-Translator-IOS/V11/
 
-Convención RS App: hay **un solo número de versión**, el de la app (`V10`). Al cambiar algo se sube a la V siguiente (`V11`, `V12`…): se renombra la carpeta, se actualizan la raíz, el `404.html`, el `README.md`, el `CHANGELOG.md`, la etiqueta de la interfaz y el caché del service worker, y se retiran las versiones anteriores. El motor siempre se llama `image-engine.js`, sin número propio; dentro de cada carpeta los iconos y los archivos tampoco llevan número.`
+Convención RS App: hay **un solo número de versión**, el de la app (`V11`). Al cambiar algo se sube a la V siguiente (`V12`, `V13`…): se crea la carpeta de versión, se actualizan la raíz, el `404.html`, el `README.md`, el `CHANGELOG.md`, la etiqueta de la interfaz y el caché del service worker. Se conserva temporalmente la versión anterior para no romper instalaciones guardadas en la pantalla de inicio; se retira después de validar la migración. El motor siempre se llama `image-engine.js`, sin número propio; dentro de cada carpeta los iconos y los archivos tampoco llevan número.
 
 Los cambios de cada versión están en [CHANGELOG.md](CHANGELOG.md).
 

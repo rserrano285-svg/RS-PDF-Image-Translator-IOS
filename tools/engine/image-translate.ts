@@ -1,6 +1,6 @@
 // engine-version: 2026-12-09-poster (sin escudo, texto blanco y con la inclinacion original)
 import { ocrImage, type OcrLine, type OcrWord } from './ocr';
-import { translateText, type Lang } from './translate';
+import { translateLines, translateText, type Lang } from './translate';
 
 function loadImage(blob: Blob): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -264,10 +264,14 @@ export function mergeOverlappingParagraphs(paragraphs: WordLine[]): WordLine[] {
         const gap = current.y0 - q.y1;
         const sharedX = Math.min(current.x1, q.x1) - Math.max(current.x, q.x);
         const upperText = q.items.map((i) => i.str).join(' ').replace(/\s+/g, ' ').trim();
+        const currentText = current.items.map((i) => i.str).join(' ').replace(/\s+/g, ' ').trim();
         const continues =
-          gap >= -6 && gap <= Math.max(10, q.h * 1.25) && sharedX > 0 &&
-          !/[.!?…:;]["'”’]?$/.test(upperText);
-        if (!overlaps && !continues) continue;
+          (gap >= -6 || overlaps) &&
+          gap <= Math.max(10, q.h * 1.25) &&
+          sharedX > 0 &&
+          /^\p{Ll}/u.test(currentText) &&
+          !/[.!?…:;—–-]["'”’]?$/.test(upperText);
+        if (!continues) continue;
         current = {
           ...q,
           items: [...q.items, ...current.items],
@@ -286,6 +290,19 @@ export function mergeOverlappingParagraphs(paragraphs: WordLine[]): WordLine[] {
     out.push(current);
   }
   return out;
+}
+
+export function preserveTextLineBlocks(words: OcrWord[]): WordLine[] {
+  return words.map((word) => ({
+    items: [word],
+    x: word.x,
+    x1: word.x + word.w,
+    y0: word.y0,
+    y1: word.y1,
+    h: word.h,
+    maxH: word.h,
+    lines: [{ x: word.x, x1: word.x + word.w }],
+  }));
 }
 
 /** Divide una línea en tramos de igual color (etiqueta roja + texto blanco). */
@@ -661,6 +678,11 @@ export function isHandleOrBrand(text: string): boolean {
     || /^[a-z]+(?:[A-Z][a-z]+)+$/.test(t);
 }
 
+function isUrlLine(text: string): boolean {
+  return /(?:https?:\/\/|www\.)/iu.test(text)
+    || /\b[\p{L}\d.-]+\.(?:com|net|org|io|app)\b/iu.test(text);
+}
+
 function medianOf(values: number[]): number {
   if (!values.length) return 0;
   const sorted = [...values].sort((a, b) => a - b);
@@ -669,14 +691,14 @@ function medianOf(values: number[]): number {
 
 /** Une trozos que el OCR partió en la misma línea ("CHARG" + "ES", "FO" + "UND"). */
 /** Texto pequeño y aislado en la mitad superior: suele ser el curved text del escudo de un club. */
-function isCrestText(wd: OcrWord, all: OcrWord[], height: number): boolean {
+export function isCrestText(wd: OcrWord, all: OcrWord[], height: number): boolean {
   const cy = (wd.y0 + wd.y1) / 2;
   if (cy > height * 0.5 || wd.h > height * 0.08) return false;
   return !all.some((o) => o !== wd && Math.abs((o.y0 + o.y1) / 2 - cy) <= wd.h * 0.9);
 }
 
 /** Inclinación de la línea (centro de la primera y la última palabra), limitada a 20°. */
-function lineAngle(items: OcrWord[]): number {
+export function lineAngle(items: OcrWord[]): number {
   if (items.length < 2) return 0;
   const sorted = [...items].sort((a, b) => a.x - b.x);
   const a = sorted[0];
@@ -687,7 +709,7 @@ function lineAngle(items: OcrWord[]): number {
   return Math.max(-0.35, Math.min(0.35, Math.atan2(dy, dx)));
 }
 
-function fuseSplitWords(items: OcrWord[]): OcrWord[] {
+export function fuseSplitWords(items: OcrWord[]): OcrWord[] {
   const out: OcrWord[] = [];
   for (const wd of [...items].sort((a, b) => a.x - b.x)) {
     const prev = out[out.length - 1];
@@ -849,9 +871,12 @@ export async function translateImageToCanvas(
     wordList: OcrWord[],
     relaxed = false,
     accept?: (text: string) => boolean,
-    sampleCtx: CanvasRenderingContext2D = ctx
+    sampleCtx: CanvasRenderingContext2D = ctx,
+    options: { preserveLineBlocks?: boolean; translatedLines?: string[] } = {}
   ): Promise<void> => {
-    const paragraphs = mergeOverlappingParagraphs(groupWordLines(wordList, relaxed));
+    const paragraphs = options.preserveLineBlocks
+      ? preserveTextLineBlocks(wordList)
+      : mergeOverlappingParagraphs(groupWordLines(wordList, relaxed));
 
     // Espacio libre debajo de cada párrafo (el español suele ser más largo).
     for (const p of paragraphs) {
@@ -872,7 +897,7 @@ export async function translateImageToCanvas(
     // Si la imagen tiene muchas etiquetas cortas de nombres propios (un mapa), se dejan tal cual.
     const textOf = (p: WordLine) => p.items.map((word) => word.str).join(' ').replace(/\s+/g, ' ').trim();
     const labelParagraphs = new Set(paragraphs.filter((p) => isProperNameLabel(textOf(p))));
-    const mapMode = !relaxed && labelParagraphs.size >= 5;
+    const mapMode = !relaxed && !options.preserveLineBlocks && labelParagraphs.size >= 5;
     if (mapMode) {
       // En un mapa, también se dejan etiquetas cortas con una letra mal leída ("South gate").
       for (const p of paragraphs) {
@@ -889,7 +914,8 @@ export async function translateImageToCanvas(
     // eslint-disable-next-line no-console
     console.debug(`[traductor] párrafos (${relaxed ? 'etapa 2' : 'etapa 1'}):`, paragraphs.map(textOf));
 
-    for (const p of paragraphs) {
+    for (let paragraphIndex = 0; paragraphIndex < paragraphs.length; paragraphIndex += 1) {
+      const p = paragraphs[paragraphIndex];
       if (mapMode && labelParagraphs.has(p)) continue;
       if (relaxed) {
         // Etapa 2: se descartan manchas o ruido de tamaño muy distinto al del título, y se
@@ -909,6 +935,7 @@ export async function translateImageToCanvas(
       const full = p.items.map((word) => word.str).join(' ').replace(/\s+/g, ' ').trim();
       if ((full.match(/\p{L}/gu) ?? []).length < 3) continue; // ruido: "EF", "o", símbolos…
       if (accept && !accept(full)) continue;
+      if (options.preserveLineBlocks && isUrlLine(full)) continue;
       // Usuarios, marcas y sitios ("SourceMessages", "@usuario", "sitio.com") no se traducen.
       if (isHandleOrBrand(full)) continue;
       // En un mapa, solo se traduce texto que parece una frase real (no "Gardena 91" ni restos de escudos de carretera).
@@ -916,8 +943,15 @@ export async function translateImageToCanvas(
 
       // El color se lee de la imagen original: la de trabajo ya puede tener texto dibujado.
       const segments = colorSegments(p, sampleCtx);
-      // eslint-disable-next-line no-await-in-loop
-      for (const segment of segments) segment.out = await translateText(segment.text, to);
+      for (let segmentIndex = 0; segmentIndex < segments.length; segmentIndex += 1) {
+        const segment = segments[segmentIndex];
+        if (options.translatedLines && segments.length === 1) {
+          segment.out = options.translatedLines[paragraphIndex] ?? segment.text;
+        } else {
+          // eslint-disable-next-line no-await-in-loop
+          segment.out = await translateText(segment.text, to);
+        }
+      }
       // Correcciones al traducir al español (el traductor, sin contexto, falla con "rigged"):
       // "rigged" = "amañado/a" (no "amparado"), concordancia con "liga", y "es amañada" -> "está amañada".
       if (to === 'es') {
@@ -956,12 +990,13 @@ export async function translateImageToCanvas(
       if (coveredFraction({ x: boxX, y: boxY, w: boxW, h: boxH }, doneBoxes) > 0.35) continue;
 
       // El texto en español puede usar un poco más de ancho, pero siempre dentro del marco de la imagen.
-      const align = alignOf(p);
+      const cxPara = (p.x + p.x1) / 2;
+      const centeredLine = options.preserveLineBlocks && Math.abs(cxPara - canvas.width / 2) <= canvas.width * 0.08;
+      const align = centeredLine ? 'center' : alignOf(p);
       const marginRight = Math.min(p.x, 24);
       const paraW = Math.max(24, p.x1 - p.x);
       let availW = Math.max(paraW, canvas.width - p.x - marginRight);
       // Texto centrado: se centra la traducción en el mismo eje, con hasta 15% más de ancho.
-      const cxPara = (p.x + p.x1) / 2;
       const centeredW = Math.max(paraW, Math.min(paraW * 1.15, 2 * (Math.min(cxPara, canvas.width - cxPara) - 16)));
       const rightNeighbor = paragraphs
         .filter(
@@ -989,7 +1024,7 @@ export async function translateImageToCanvas(
         textMaxH1: Math.min(paraH * 1.12, canvas.height - p.y0 - 2),
         singleLine: paraH <= p.h * 1.6,
         base: Math.max(9, p.h * 1.2),
-        font: (s) => engineFont(s, headline, p.h >= 24),
+        font: (s) => engineFont(s, headline, p.h >= 24 || (!!options.preserveLineBlocks && upper)),
         textX: align === 'center' ? cxPara - centeredW / 2 : p.x,
         textW: align === 'center' ? centeredW : availW,
         align,
@@ -1049,6 +1084,37 @@ export async function translateImageToCanvas(
       ctx.restore();
     });
   };
+
+  const normalLineWords: OcrWord[] = normal.lines.map((line) => ({
+    str: line.str,
+    x: line.x,
+    y0: line.y,
+    y1: line.y + line.h,
+    w: line.w,
+    h: line.h,
+    confidence: 100,
+  }));
+  const pageBackground = modeColor(sourceCtx, 0, 0, canvas.width, canvas.height);
+  const isDenseTextDocument =
+    normalLineWords.length >= 20 &&
+    medianOf(normalLineWords.map((word) => word.h)) <= canvas.height * 0.035 &&
+    !!pageBackground &&
+    luminance(pageBackground) >= 0.8;
+  if (isDenseTextDocument) {
+    const linesForTranslation = normalLineWords.map((word) => (isUrlLine(word.str) ? '' : word.str));
+    const translatedLines = await translateLines(linesForTranslation, to);
+    await processWords(
+      normalLineWords,
+      false,
+      undefined,
+      sourceCtx,
+      { preserveLineBlocks: true, translatedLines }
+    );
+    if (!translated.length) {
+      throw new Error('No se pudo traducir la imagen: no se encontró texto legible o la traducción no cambió el texto.');
+    }
+    return { canvas, text: translated.join('\n'), ocrText };
+  }
 
   // Etapa 1: palabras seguras del OCR.
   if (words.length > 0) await processWords(words, false, undefined, sourceCtx);
@@ -1128,8 +1194,15 @@ export async function translateImageToCanvas(
   return { canvas, text: translated.join('\n'), ocrText };
 }
 
+export function normalizeImageOutputType(type: string): 'image/png' | 'image/jpeg' | 'image/webp' {
+  if (type === 'image/jpeg' || type === 'image/jpg') return 'image/jpeg';
+  if (type === 'image/webp') return 'image/webp';
+  return 'image/png';
+}
+
 export function canvasToBlob(canvas: HTMLCanvasElement, type: string): Promise<Blob> {
+  const normalized = normalizeImageOutputType(type);
   return new Promise((resolve, reject) => {
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('No se pudo generar la imagen'))), type || 'image/png');
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('No se pudo generar la imagen'))), normalized);
   });
 }

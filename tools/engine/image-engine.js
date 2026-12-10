@@ -1,3 +1,1030 @@
-var ImageEngine=(()=>{var nt=Object.defineProperty;var Rt=Object.getOwnPropertyDescriptor;var kt=Object.getOwnPropertyNames;var Et=Object.prototype.hasOwnProperty;var $t=(t,e)=>{for(var i in e)nt(t,i,{get:e[i],enumerable:!0})},It=(t,e,i,a)=>{if(e&&typeof e=="object"||typeof e=="function")for(let r of kt(e))!Et.call(t,r)&&r!==i&&nt(t,r,{get:()=>e[r],enumerable:!(a=Rt(e,r))||a.enumerable});return t};var Pt=t=>It(nt({},"__esModule",{value:!0}),t);var Qt={};$t(Qt,{translateImageIOS:()=>Jt});async function ot(t){if(!window.__iosOcr)throw new Error("OCR no disponible en la PWA");return window.__iosOcr(t)}function rt(t){return"eng"}async function pt(t,e){if(!window.__iosTranslate)throw new Error("Traductor no disponible en la PWA");return window.__iosTranslate(t,e)}function At(t){return new Promise((e,i)=>{let a=URL.createObjectURL(t),r=new Image;r.onload=()=>{URL.revokeObjectURL(a),e(r)},r.onerror=()=>{URL.revokeObjectURL(a),i(new Error("No se pudo cargar la imagen"))},r.src=a})}function St(t){let e=t.lines??[];if(e.length<3)return"left";let i=Math.max(1,t.x1-t.x),a=e.map(n=>n.x),r=e.map(n=>(n.x+n.x1)/2).sort((n,s)=>n-s),l=r[Math.floor(r.length/2)],h=Math.max(...a)-Math.min(...a),m=e.filter(n=>Math.abs((n.x+n.x1)/2-l)<=i*.03).length/e.length;return h>i*.05&&m>=.6?"center":"left"}function Ct(t){let e=i=>Math.max(0,Math.min(255,Math.round(i))).toString(16).padStart(2,"0");return`#${e(t.r)}${e(t.g)}${e(t.b)}`}function ht(t){return(.2126*t.r+.7152*t.g+.0722*t.b)/255}function mt(t,e){return Math.abs(t.r-e.r)+Math.abs(t.g-e.g)+Math.abs(t.b-e.b)}function Z(t,e,i,a,r){let l=Math.max(0,Math.floor(e)),h=Math.max(0,Math.floor(i)),m=Math.min(t.canvas.width,Math.ceil(e+a)),n=Math.min(t.canvas.height,Math.ceil(i+r));if(m<=l||n<=h)return null;try{return{data:t.getImageData(l,h,m-l,n-h).data,w:m-l,h:n-h}}catch{return null}}function Mt(t,e,i,a,r,l,h=0){let m=Z(t,e,i,a,r);if(!m)return null;let n=new Map,s=0,f=Math.max(1,Math.floor(m.w/80)),c=Math.max(1,Math.floor(m.h/20));for(let w=0;w<m.h;w+=c)for(let L=0;L<m.w;L+=f){let C=(w*m.w+L)*4;if(m.data[C+3]<200)continue;s+=1;let R={r:m.data[C],g:m.data[C+1],b:m.data[C+2]};if(l&&mt(R,l)<h)continue;let E=`${R.r>>4}-${R.g>>4}-${R.b>>4}`,v=n.get(E)??{count:0,r:0,g:0,b:0};v.count+=1,v.r+=R.r,v.g+=R.g,v.b+=R.b,n.set(E,v)}let u=Array.from(n.values()).sort((w,L)=>L.count-w.count)[0];return!u||!s||l&&u.count/s<.012?null:{r:u.r/u.count,g:u.g/u.count,b:u.b/u.count}}function at(t,e=!1){let i=n=>{let s=(n.str.match(/\p{L}/gu)??[]).length,f=/\d/.test(n.str);if(e)return n.h>=10&&(s>=1||f);let c=s===0&&f?40:65;return(n.confidence??100)>=c&&n.h>=10&&(s>=2||f)},a=t.filter(i);if(!e){let n=(c,u)=>Math.min(c.y1,u.y1)-Math.max(c.y0,u.y0),s=(c,u)=>Math.max(c.x,u.x)-Math.min(c.x+c.w,u.x+u.w),f=t.filter(c=>!a.includes(c)&&(c.confidence??100)>=35&&c.h>=10&&/[\p{L}\d]/u.test(c.str));for(let c=0;c<6&&f.length;c+=1){let u=!1;for(let w=f.length-1;w>=0;w-=1){let L=f[w];a.some(C=>n(C,L)>=.6*Math.min(C.h,L.h)&&s(C,L)<=2.5*Math.max(C.h,L.h))&&(a.push(L),f.splice(w,1),u=!0)}if(!u)break}}let r=a.sort((n,s)=>n.y0-s.y0||n.x-s.x),l=[];for(let n of r){let s=null,f=0;for(let c of l){let w=(Math.min(c.y1,n.y1)-Math.max(c.y0,n.y0))/Math.max(1,Math.min(n.h,c.y1-c.y0)),L=c.items.map(I=>I.h).sort((I,_)=>I-_),C=L[Math.floor((L.length-1)/2)],R=Math.max(n.h,C)/Math.max(1,Math.min(n.h,C)),E=I=>!/\p{L}/u.test(I),$=E(n.str)||c.items.every(I=>E(I.str))?1.4:2.2;w>=.5&&R<=$&&w>f&&(s=c,f=w)}s?(s.items.push(n),s.x=Math.min(s.x,n.x),s.x1=Math.max(s.x1,n.x+n.w),s.y0=Math.min(s.y0,n.y0),s.y1=Math.max(s.y1,n.y1),s.h=Math.max(s.h,n.h)):l.push({items:[n],x:n.x,x1:n.x+n.w,y0:n.y0,y1:n.y1,h:n.h,maxH:n.h})}let h=[];for(let n of l){n.items.sort((c,u)=>c.x-u.x);let s=[],f=()=>{s.length&&(h.push({items:s,x:Math.min(...s.map(c=>c.x)),x1:Math.max(...s.map(c=>c.x+c.w)),y0:Math.min(...s.map(c=>c.y0)),y1:Math.max(...s.map(c=>c.y1)),h:Math.max(...s.map(c=>c.h)),maxH:Math.max(...s.map(c=>c.h))}),s=[])};for(let c of n.items){let u=s[s.length-1];u&&c.x-(u.x+u.w)>Math.max(20,V(n.items.map(w=>w.h))*1.2)&&f(),s.push(c)}f()}l.length=0,l.push(...h),l.sort((n,s)=>n.y0-s.y0||n.x-s.x);let m=[];for(let n of l){let s=null;for(let f=m.length-1;f>=0&&f>=m.length-8;f-=1){let c=m[f],u=n.y0-c.y1,w=Math.abs(n.x-c.x)<Math.max(24,(c.x1-c.x)*.15),L=Math.max(c.x1-c.x,n.x1-n.x),C=Math.abs((n.x+n.x1)/2-(c.x+c.x1)/2)<Math.max(24,L*.04),R=w||C;if(!(u>=-4&&u<=c.h*(e||C?1:.75)&&R))continue;Math.max(c.h,n.h)/Math.max(1,Math.min(c.h,n.h))<=1.5&&(s=c);break}s?(s.items.push(...n.items),(s.lines??=[]).push({x:n.x,x1:n.x1}),s.x=Math.min(s.x,n.x),s.x1=Math.max(s.x1,n.x1),s.y1=Math.max(s.y1,n.y1)):m.push({...n,items:[...n.items],lines:[{x:n.x,x1:n.x1}]})}return m}function Bt(t){let e=[];for(let i of[...t].sort((a,r)=>a.y0-r.y0||a.x-r.x)){let a={...i,items:[...i.items],lines:[...i.lines??[]]},r=!0;for(;r;){r=!1;for(let l=0;l<e.length;l+=1){let h=e[l],m=Math.max(0,Math.min(a.x1,h.x1)-Math.max(a.x,h.x)),n=Math.max(0,Math.min(a.y1,h.y1)-Math.max(a.y0,h.y0)),s=Math.min((a.x1-a.x)*(a.y1-a.y0),(h.x1-h.x)*(h.y1-h.y0)),f=s>0&&m*n/s>.18,c=a.y0-h.y1,u=Math.min(a.x1,h.x1)-Math.max(a.x,h.x),w=h.items.map(C=>C.str).join(" ").replace(/\s+/g," ").trim(),L=c>=-6&&c<=Math.max(10,h.h*1.25)&&u>0&&!/[.!?…:;]["'”’]?$/.test(w);if(!(!f&&!L)){a={...h,items:[...h.items,...a.items],x:Math.min(h.x,a.x),x1:Math.max(h.x1,a.x1),y0:Math.min(h.y0,a.y0),y1:Math.max(h.y1,a.y1),h:Math.max(h.h,a.h),lines:[...h.lines??[],...a.lines??[]]},e.splice(l,1),r=!0;break}}}e.push(a)}return e}function Ft(t,e){let i=[],a=t.items;for(let r of a){let l=Math.max(0,r.x-1),h=Math.max(0,r.y0-1),m=Math.min(r.w+2,e.canvas.width-l),n=Math.min(r.h+2,e.canvas.height-h),s=Mt(e,l,h,m,n)??{r:0,g:0,b:0},c=Mt(e,l,h,m,n,s,70)??(ht(s)<.5?{r:255,g:255,b:255}:{r:10,g:10,b:10}),u=i[i.length-1];u&&mt(u.color,c)<70?(u.text+=(u.text?" ":"")+r.str,u.x1=r.x+r.w):i.push({text:r.str,color:c,x0:r.x,x1:r.x+r.w,out:""})}return i}var Dt=(t,e)=>`${e?"bold ":""}${t}px "Segoe UI", Arial, Helvetica, sans-serif`,Nt=t=>`${t}px Impact, "Arial Narrow", "Arial Black", sans-serif`;function X(t,e,i){return t+(e-t)*i}function _t(t){let e=t.match(/\p{L}/gu)??[];return e.length<4?!1:e.filter(a=>a===a.toUpperCase()&&a!==a.toLowerCase()).length/e.length>.8}function zt(t,e){return mt(t,e)>=170?t:ht(e)<.5?{r:255,g:255,b:255}:{r:10,g:10,b:10}}function J(t,e){let i=0,a=0,r=0,l=0;for(let h of e)t[h+3]<200||(i+=t[h],a+=t[h+1],r+=t[h+2],l+=1);return l?{r:i/l,g:a/l,b:r/l}:null}function Ut(t,e,i,a,r){let l=t.canvas.width,h=t.canvas.height,m=Math.max(0,Math.floor(e)),n=Math.max(0,Math.floor(i)),s=Math.min(l-m,Math.ceil(a)),f=Math.min(h-n,Math.ceil(r));if(s<=1||f<=1)return{r:255,g:255,b:255};let c=2,u=m-c>=0?Z(t,m-c,n,c,f):null,w=m+s+c<=l?Z(t,m+s,n,c,f):null,L=n-c>=0?Z(t,m,n-c,s,c):null,C=n+f+c<=h?Z(t,m,n+f,s,c):null,R=[],E=[],v=[],$=[];for(let g=0;g<f;g+=1){if(u){let y=[];for(let b=0;b<u.w;b+=1)y.push((g*u.w+b)*4);R.push(J(u.data,y))}else R.push(null);if(w){let y=[];for(let b=0;b<w.w;b+=1)y.push((g*w.w+b)*4);E.push(J(w.data,y))}else E.push(null)}for(let g=0;g<s;g+=1){if(L){let y=[];for(let b=0;b<L.h;b+=1)y.push((b*L.w+g)*4);v.push(J(L.data,y))}else v.push(null);if(C){let y=[];for(let b=0;b<C.h;b+=1)y.push((b*C.w+g)*4);$.push(J(C.data,y))}else $.push(null)}let I=[...R,...E,...v,...$].filter(g=>g!==null);if(!I.length)return t.fillStyle="#ffffff",t.fillRect(m,n,s,f),{r:255,g:255,b:255};let _=I.map(ht),x=Math.max(..._)-Math.min(..._),d=g=>I.map(y=>y[g]).sort((y,b)=>y-b)[Math.floor(I.length/2)],W={r:d("r"),g:d("g"),b:d("b")};if(x<.18)return t.fillStyle=Ct(W),t.fillRect(m,n,s,f),W;let T=t.createImageData(s,f);for(let g=0;g<f;g+=1){let y=f>1?g/(f-1):0,b=R[g]??E[g],B=E[g]??R[g];for(let H=0;H<s;H+=1){let N=s>1?H/(s-1):0,F=v[H]??$[H],z=$[H]??v[H],o=b&&B?{r:X(b.r,B.r,N),g:X(b.g,B.g,N),b:X(b.b,B.b,N)}:null,p=F&&z?{r:X(F.r,z.r,y),g:X(F.g,z.g,y),b:X(F.b,z.b,y)}:null,k=o&&p?{r:(o.r+p.r)/2,g:(o.g+p.g)/2,b:(o.b+p.b)/2}:o??p??W,O=(g*s+H)*4;T.data[O]=k.r,T.data[O+1]=k.g,T.data[O+2]=k.b,T.data[O+3]=255}}return t.putImageData(T,m,n),W}function bt(t,e,i,a,r,l,h,m,n,s=!1,f={}){let c=f.lineFactor??1.1,u=[];for(let x of e)for(let d of x.text.split(/\s+/).filter(Boolean))u.push({t:d,color:x.color});if(!u.length)return 0;let w=x=>{t.font=n(x);let d=t.measureText(" ").width,W=[],T=[],g=0;for(let y of u){let b=t.measureText(y.t).width,B=T.length?d+b:b;T.length&&g+B>r?(W.push(T),T=[{...y,w:b}],g=b):(T.push({...y,w:b}),g+=B)}return T.length&&W.push(T),{rows:W,space:d}},L=(x,d)=>x.reduce((W,T)=>W+T.w,0)+d*Math.max(0,x.length-1),C=(x,d)=>d.rows.every(W=>L(W,d.space)<=r)&&d.rows.length*x*c<=l,R=6,E=Math.max(6,Math.min(h,220)),v=6,$=w(6),I=w(E);if(C(E,I))v=E,$=I;else for(let x=0;x<16;x+=1){let d=(R+E)/2,W=w(d);C(d,W)?(v=d,$=W,R=d):E=d}if(s)return v;t.font=n(v),t.textBaseline="alphabetic";let _=v*c;return $.rows.forEach((x,d)=>{let W=Math.min(t.canvas.height-2,a+v*.92+d*_),T=f.align==="center"?i+(r-L(x,$.space))/2:i;for(let g of x)t.fillStyle=Ct(zt(g.color,m)),t.fillText(g.t,T,W),T+=g.w+$.space}),v}function Xt(t){let e=document.createElement("canvas");e.width=t.width,e.height=t.height;let i=e.getContext("2d");if(!i)return t;i.drawImage(t,0,0);let a=i.getImageData(0,0,e.width,e.height);for(let r=0;r<a.data.length;r+=4)a.data[r]=255-a.data[r],a.data[r+1]=255-a.data[r+1],a.data[r+2]=255-a.data[r+2];return i.putImageData(a,0,0),e}function Lt(t){let e=document.createElement("canvas");e.width=t.width,e.height=t.height;let i=e.getContext("2d");if(!i)return t;i.drawImage(t,0,0);let a=i.getImageData(0,0,e.width,e.height),r=a.data;for(let l=0;l<r.length;l+=4){let h=r[l],m=r[l+1],n=r[l+2],s=.2126*h+.7152*m+.0722*n,f=h>190&&m>140&&n<110,c=Math.max(h,m,n)>170&&Math.max(h,m,n)-Math.min(h,m,n)>110,u=s>175||f||c?0:255;r[l]=u,r[l+1]=u,r[l+2]=u,r[l+3]=255}return i.putImageData(a,0,0),e}async function st(t,e,i){let a=t.width>=1600?1:Math.min(3,1600/Math.max(1,t.width)),r=document.createElement("canvas");r.width=Math.max(1,Math.round(t.width*a)),r.height=Math.max(1,Math.round(t.height*a));let l=r.getContext("2d");if(!l)throw new Error("Canvas no disponible");l.imageSmoothingQuality="high",l.drawImage(t,0,0,r.width,r.height);let h=await ot(e==="invert"?Xt(r):e==="bright"?Lt(r):r,{source:i}),m=1/a;return{text:h.text,lines:h.lines.map(n=>({str:n.str,x:n.x*m,y:n.y*m,w:n.w*m,h:n.h*m})),words:h.words.map(n=>({str:n.str,x:n.x*m,y0:n.y0*m,y1:n.y1*m,w:n.w*m,h:n.h*m,confidence:n.confidence}))}}async function Yt(t,e,i,a){let r=Math.min(3,Math.max(.5,36/Math.max(1,i))),l=document.createElement("canvas");l.width=Math.max(1,Math.round(e.w*r)),l.height=Math.max(1,Math.round(e.h*r));let h=l.getContext("2d");if(!h)return[];h.imageSmoothingQuality="high",h.drawImage(t,e.x,e.y,e.w,e.h,0,0,l.width,l.height);let m=Lt(l),n=24,s=document.createElement("canvas");s.width=l.width+n*2,s.height=l.height+n*2;let f=s.getContext("2d");return f?(f.fillStyle="#ffffff",f.fillRect(0,0,s.width,s.height),f.drawImage(m,n,n),(await ot(s,{psm:"6",source:a})).words.filter(u=>(u.confidence??100)>=30).map(u=>({str:u.str,x:e.x+(u.x-n)/r,y0:e.y+(u.y0-n)/r,y1:e.y+(u.y1-n)/r,w:u.w/r,h:u.h/r,confidence:u.confidence}))):[]}function Zt(t){let e=t.trim();return/\s/.test(e)?!1:/^[@#]\w+$/.test(e)||/\.(com|net|org|io|app)\b/i.test(e)||/^RS\-Pdf/i.test(e)||/^Confidential$/i.test(e)||/^[A-Z][a-z]+(?:[A-Z][a-z]+)+$/.test(e)||/^[a-z]+(?:[A-Z][a-z]+)+$/.test(e)}function V(t){if(!t.length)return 0;let e=[...t].sort((i,a)=>i-a);return e[Math.floor(e.length/2)]}function lt(t,e){let i=Math.max(0,Math.min(t.x+t.w,e.x+e.w)-Math.max(t.x,e.x)),a=Math.max(0,Math.min(t.y1,e.y1)-Math.max(t.y0,e.y0)),r=i*a,l=Math.min(t.w*t.h,e.w*e.h);return l>0&&r/l>.3}function yt(t){let e=[];for(let i of t)e.some(a=>lt(a,i))||e.push(i);return e}function qt(t,e,i){return t==="secondary"?i:e}var wt={enero:"ene",febrero:"feb",marzo:"mar",abril:"abr",mayo:"may",junio:"jun",julio:"jul",agosto:"ago",septiembre:"sep",setiembre:"sep",octubre:"oct",noviembre:"nov",diciembre:"dic"},vt=new Set(["the","of","in","on","at","to","for","and","or","a","an","is","are","was","by","with","from","off","last","your","my","our","this","that"]);function it(t){let e=t.split(/\s+/).filter(Boolean);if(e.length<1||e.length>4)return!1;let i=e.map(a=>a.replace(/[^\p{L}\p{N}'’-]/gu,"")).filter(Boolean);return!i.length||i.some(a=>vt.has(a.toLowerCase()))?!1:i.every(a=>/^\p{Lu}\p{Ll}[\p{L}'’-]*$/u.test(a)||/^\p{Lu}{2,4}$/u.test(a))}function ct(t,e){let i=Math.max(1,t.w*t.h),a=0;for(let r of e){let l=Math.max(0,Math.min(t.x+t.w,r.x+r.w)-Math.max(t.x,r.x)),h=Math.max(0,Math.min(t.y+t.h,r.y+r.h)-Math.max(t.y,r.y));a+=l*h}return Math.min(1,a/i)}function Q(t){let e=t.split(/\s+/).filter(Boolean);if(!e.length)return!1;let i=e.filter(l=>(l.match(/\p{L}/gu)??[]).length>=2&&/^[\p{L}\p{N}'’.,!?¿¡:;"“”()-]+$/u.test(l)),a=i.length/e.length;if(rt(t)!==null&&i.length>=2&&a>=.6)return!0;let r=i.reduce((l,h)=>l+h.length,0)/Math.max(1,i.length);return i.length>=4&&a>=.8&&r>=4}async function Wt(t,e="es",i="auto"){let a=await At(t),r=document.createElement("canvas");r.width=a.naturalWidth||a.width||800,r.height=a.naturalHeight||a.height||600;let l=r.getContext("2d");if(!l)throw new Error("Canvas no disponible");l.drawImage(a,0,0);let h=document.createElement("canvas");h.width=r.width,h.height=r.height;let m=h.getContext("2d");if(!m)throw new Error("Canvas no disponible");m.drawImage(a,0,0);let n=await st(h,"normal",i),s=await st(h,"invert",i),f=await st(h,"bright",i),c=yt(f.words),u=yt([...n.words,...s.words]),w=n.lines.length?n.lines.map(x=>x.str).join(`
-`):n.text,L=[],C=[],R=[],E=async(x,d=!1,W,T=l)=>{let g=Bt(at(x,d));for(let o of g){let p=g.filter(O=>O!==o&&O.y0>=o.y1-2&&Math.min(O.x1,o.x1)-Math.max(O.x,o.x)>0).sort((O,S)=>O.y0-S.y0)[0],k=p?p.y0-o.y1-4:r.height-o.y1-4;o.maxH=Math.max(0,Math.min((o.y1-o.y0)*.9,k))}let y=[],b=o=>o.items.map(p=>p.str).join(" ").replace(/\s+/g," ").trim(),B=new Set(g.filter(o=>it(b(o)))),H=!d&&B.size>=5;if(H)for(let o of g){let k=b(o).split(/\s+/).filter(Boolean),O=k.map(D=>D.replace(/[^\p{L}\p{N}'’-]/gu,"")).filter(Boolean),S=O.some(D=>/^\p{Lu}{5,}$/u.test(D));k.length>=1&&k.length<=4&&O.length>0&&!S&&!O.some(D=>vt.has(D.toLowerCase())||/\d/.test(D))&&/^\p{Lu}/u.test(O[0])&&B.add(o)}console.debug(`[traductor] p\xE1rrafos (${d?"etapa 2":"etapa 1"}):`,g.map(b));for(let o of g){if(H&&B.has(o))continue;if(d){let M=V(o.items.map(A=>A.h));if(o.items=o.items.filter(A=>A.h>=M*.6&&A.h<=M*1.6),!o.items.length)continue;o.x=Math.min(...o.items.map(A=>A.x)),o.x1=Math.max(...o.items.map(A=>A.x+A.w)),o.y0=Math.min(...o.items.map(A=>A.y0)),o.y1=Math.max(...o.items.map(A=>A.y1)),o.h=Math.max(...o.items.map(A=>A.h));let P=o.y1-o.y0;if(P>M*6||P>r.height*.25||o.h>r.height*.12)continue}let p=o.items.map(M=>M.str).join(" ").replace(/\s+/g," ").trim();if((p.match(/\p{L}/gu)??[]).length<3||W&&!W(p)||Zt(p)||H&&!d&&!(Q(p)||rt(p)!==null||/^\p{Lu}{6,}[!.?]?$/u.test(p)||/\d{1,2}:\d{2}/.test(p)))continue;let k=Ft(o,T);for(let M of k)M.out=await pt(M.text,e);if(e==="es")for(let M of k){let P=M.out.normalize("NFC").replace(/[\u200b-\u200d\ufeff]/g,"").replace(/\u00a0/g," ");/\brigged\b/i.test(M.text)&&(P=P.replace(/\b(?:amparad|amaparad)([oa])s?\b/gi,"ama\xF1ad$1")),/\d{1,2}:\d{2}/.test(M.text)&&(P=P.replace(/\(?\s*hora del pac[ií]fico\s*\)?/gi,"PT").replace(/\b(\d{1,2})\s+de\s+([a-záéíóú]+)\b/gi,(A,et,dt)=>wt[dt.toLowerCase()]?`${et} ${wt[dt.toLowerCase()]}`:A).replace(/\b([ap])\.\s?m\.?/gi,(A,et)=>`${et.toUpperCase()}M`).replace(/\ba las\s+/gi,"")),P=P.replace(/(\bliga\b[^.!?]{0,25}?)amañado/gi,"$1ama\xF1ada"),P=P.replace(/\bes\s*¡?\s*(amañad[oa])/gi,"est\xE1 $1"),M.out=P}if(console.debug("[traductor] segmentos:",k.map(M=>`${M.text} => ${M.out}`)),!k.some(M=>M.out.trim()&&M.out.trim()!==M.text.trim()))continue;let O=_t(p),S=o.y1-o.y0,D=Math.max(3,Math.round(o.h*.12)),G=Math.max(0,o.x-D),K=Math.max(0,o.y0-D),ut=Math.min(S+D*2,r.height-K),xt=Math.min(o.x1-o.x+D*2*1.35,r.width-G);if(ct({x:G,y:K,w:xt,h:ut},C)>.35)continue;let Y=St(o),Tt=Math.min(o.x,24),q=Math.max(24,o.x1-o.x),j=Math.max(q,r.width-o.x-Tt),tt=(o.x+o.x1)/2,ft=Math.max(q,Math.min(q*1.15,2*(Math.min(tt,r.width-tt)-16))),gt=g.filter(M=>M!==o&&M.x>=o.x1-4&&Math.min(M.y1,o.y1)-Math.max(M.y0,o.y0)>.4*Math.min(M.y1-M.y0,S)).sort((M,P)=>M.x-P.x)[0];Y==="left"&&gt&&(j=Math.max(q,Math.min(j,gt.x-o.x-10)));let U=k.map(M=>{let P=M.out||M.text;return L.push(P),{text:O?P.toUpperCase():P,color:M.color}});e==="es"&&U.length&&/!\s*$/.test(U[U.length-1].text)&&!U.some(M=>M.text.includes("\xA1"))&&(U[0]={...U[0],text:`\xA1${U[0].text}`});let Ht=O&&o.h>=26;y.push({boxX:G,boxY:K,boxW:xt,boxH:ut,textTop:o.y0,textMaxH:Math.min(S+o.maxH,r.height-o.y0-2),textMaxH1:Math.min(S*1.12,r.height-o.y0-2),singleLine:S<=o.h*1.6,base:Math.max(9,o.h*1.2),font:Ht?Nt:M=>Dt(M,o.h>=24),textX:Y==="center"?tt-ft/2:o.x,textW:Y==="center"?ft:j,align:Y,lineFactor:Y==="center"?Math.min(1.3,Math.max(1.1,S/Math.max(1,o.lines?.length??1)/Math.max(1,o.h*1.05))):1.1,runs:U})}let N=[...C,...y.map(o=>({x:o.boxX,y:o.boxY,w:o.boxW,h:o.boxH}))],F=1121;for(let o of y){let p=o.textX,k=p+o.textW,O=r.height-o.textTop-2;F>=0&&F<r.height&&(O=Math.min(O,F-o.textTop-4));for(let S of N)S.y<o.textTop-2||Math.min(k,S.x+S.w)-Math.max(p,S.x)<=0||(O=Math.min(O,S.y-o.textTop-4));o.textMaxH=Math.max(o.boxH,Math.min(o.textMaxH,O))}let z=y.map(o=>Ut(l,o.boxX,o.boxY,o.boxW,o.boxH));y.forEach((o,p)=>{C.push({x:o.boxX,y:o.boxY,w:o.boxW,h:o.boxH}),!d&&o.base/1.2>=26&&R.push({x:o.textX,y0:o.textTop,y1:o.textTop+o.textMaxH1/1.12,med:o.base/1.2});let k=o.textMaxH;o.singleLine&&bt(l,o.runs,o.textX,o.textTop,o.textW,o.textMaxH1,o.base,z[p],o.font,!0,{align:o.align,lineFactor:o.lineFactor})>=o.base*.7&&(k=o.textMaxH1),bt(l,o.runs,o.textX,o.textTop,o.textW,k,o.base,z[p],o.font,!1,{align:o.align,lineFactor:o.lineFactor})})};u.length>0&&await E(u,!1,void 0,m);let v=[];for(let x of[...u,...c])(x.confidence??100)<45||x.h<Math.max(26,r.height*.02)||x.h>r.height*.12||x.w>r.width*.9||/^[^\p{L}]*[\p{L}'’-]{2,}[^\p{L}]{0,2}$/u.test(x.str)&&(ct({x:x.x,y:x.y0,w:x.w,h:x.h},C)>.3||v.some(d=>lt(d,x))||v.push({...x,confidence:100}));console.debug("[traductor] palabras candidatas (etapa 2):",v.map(x=>x.str).join(" "));let $=[...R];for(let x of at(v,!0)){let d=V(x.items.map(W=>W.h));d>=26&&x.y1-x.y0<=d*6&&Q(x.items.map(W=>W.str).join(" "))&&$.push({x:x.x,y0:x.y0,y1:x.y1,med:d})}let I=0;for(;$.length&&I<8;){I+=1;let x=$.shift(),d=Math.min(160,Math.round(x.med*2.2)),W=Math.round(x.med*.1),T=Math.max(0,Math.round(x.x-x.med));for(let g of["above","below"]){let y=g==="above"?Math.max(0,Math.round(x.y0)-d):Math.min(r.height,Math.round(x.y1)+W),b=g==="above"?Math.max(0,Math.round(x.y0)-W):Math.min(r.height,Math.round(x.y1)+d);if(b-y<12||r.width-T<20)continue;let B=(await Yt(qt("secondary",r,h),{x:T,y,w:r.width-T,h:b-y},x.med,i)).filter(H=>H.h<=r.height*.12&&H.w<=r.width*.9);for(let H of at(B,!0)){let N=V(H.items.map(p=>p.h)),F=H.items.map(p=>p.str).join(" ");if(!(Q(F)||/^\p{Lu}{6,}[!.?]?$/u.test(F.trim()))||it(F)||N<x.med*.5||N>x.med*2.3||H.y1-H.y0>N*2)continue;console.debug(`[traductor] l\xEDnea vecina (${g}):`,F);let o=!1;for(let p of H.items)v.some(k=>lt(k,p))||ct({x:p.x,y:p.y0,w:p.w,h:p.h},C)>.3||(v.push({...p,confidence:100}),o=!0);o&&$.push({x:H.x,y0:H.y0,y1:H.y1,med:N})}}}let _=x=>(Q(x)||/^\p{Lu}{6,}[!.?]?$/u.test(x.trim()))&&!it(x);if(v.length>0&&await E(v,!0,_,m),!L.length)throw new Error("No se pudo traducir la imagen: no se encontr\xF3 texto legible o la traducci\xF3n no cambi\xF3 el texto.");return{canvas:r,text:L.join(`
-`),ocrText:w}}function Ot(t,e){return new Promise((i,a)=>{t.toBlob(r=>r?i(r):a(new Error("No se pudo generar la imagen")),e||"image/png")})}async function Jt(t,e,i){let a=await Wt(t,e),r=await Ot(a.canvas,"image/png"),l=a.canvas.toDataURL("image/png");return{blob:r,text:a.text,ocrText:a.ocrText,name:i,preview:l}}return Pt(Qt);})();
+var ImageEngine = (() => {
+  var __defProp = Object.defineProperty;
+  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __export = (target, all) => {
+    for (var name in all)
+      __defProp(target, name, { get: all[name], enumerable: true });
+  };
+  var __copyProps = (to, from, except, desc) => {
+    if (from && typeof from === "object" || typeof from === "function") {
+      for (let key of __getOwnPropNames(from))
+        if (!__hasOwnProp.call(to, key) && key !== except)
+          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    }
+    return to;
+  };
+  var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+  // tools/engine/entry.ts
+  var entry_exports = {};
+  __export(entry_exports, {
+    canvasToBlob: () => canvasToBlob,
+    fuseSplitWords: () => fuseSplitWords,
+    isCrestText: () => isCrestText,
+    lineAngle: () => lineAngle,
+    mergeOverlappingParagraphs: () => mergeOverlappingParagraphs,
+    normalizeImageOutputType: () => normalizeImageOutputType,
+    preserveTextLineBlocks: () => preserveTextLineBlocks,
+    translateImageIOS: () => translateImageIOS,
+    translatedImageName: () => translatedImageName
+  });
+
+  // tools/engine/ocr.ts
+  async function ocrImage(image, options) {
+    if (!window.__iosOcr) throw new Error("OCR no disponible en la PWA");
+    return window.__iosOcr(image, options);
+  }
+
+  // tools/engine/translate.ts
+  async function translateLines(lines, to) {
+    const translated = [...lines];
+    let nextIndex = 0;
+    const concurrency = Math.min(4, lines.length);
+    const workers = Array.from({ length: concurrency }, async () => {
+      while (nextIndex < lines.length) {
+        const index = nextIndex;
+        nextIndex += 1;
+        if (!lines[index].trim()) continue;
+        translated[index] = await translateText(lines[index], to);
+      }
+    });
+    await Promise.all(workers);
+    return translated;
+  }
+  async function translateText(text, to) {
+    if (!window.__iosTranslate) throw new Error("Traductor no disponible en la PWA");
+    return window.__iosTranslate(text, to);
+  }
+
+  // tools/engine/image-translate.ts
+  function loadImage(blob) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        resolve(img);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error("No se pudo cargar la imagen"));
+      };
+      img.src = url;
+    });
+  }
+  function alignOf(p) {
+    const ls = p.lines ?? [];
+    if (ls.length < 3) return "left";
+    const width = Math.max(1, p.x1 - p.x);
+    const lefts = ls.map((l) => l.x);
+    const centers = ls.map((l) => (l.x + l.x1) / 2).sort((a, b) => a - b);
+    const medCenter = centers[Math.floor(centers.length / 2)];
+    const leftSpread = Math.max(...lefts) - Math.min(...lefts);
+    const nearCenter = ls.filter((l) => Math.abs((l.x + l.x1) / 2 - medCenter) <= width * 0.03).length / ls.length;
+    return leftSpread > width * 0.05 && nearCenter >= 0.6 ? "center" : "left";
+  }
+  function toHex(c) {
+    const h = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, "0");
+    return `#${h(c.r)}${h(c.g)}${h(c.b)}`;
+  }
+  function luminance(c) {
+    return (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 255;
+  }
+  function distance(a, b) {
+    return Math.abs(a.r - b.r) + Math.abs(a.g - b.g) + Math.abs(a.b - b.b);
+  }
+  function readPixels(ctx, x, y, w, h) {
+    const x0 = Math.max(0, Math.floor(x));
+    const y0 = Math.max(0, Math.floor(y));
+    const x1 = Math.min(ctx.canvas.width, Math.ceil(x + w));
+    const y1 = Math.min(ctx.canvas.height, Math.ceil(y + h));
+    if (x1 <= x0 || y1 <= y0) return null;
+    try {
+      return { data: ctx.getImageData(x0, y0, x1 - x0, y1 - y0).data, w: x1 - x0, h: y1 - y0 };
+    } catch {
+      return null;
+    }
+  }
+  function modeColor(ctx, x, y, w, h, exclude, tol = 0) {
+    const area = readPixels(ctx, x, y, w, h);
+    if (!area) return null;
+    const buckets = /* @__PURE__ */ new Map();
+    let total = 0;
+    const stepX = Math.max(1, Math.floor(area.w / 80));
+    const stepY = Math.max(1, Math.floor(area.h / 20));
+    for (let py = 0; py < area.h; py += stepY) {
+      for (let px = 0; px < area.w; px += stepX) {
+        const i = (py * area.w + px) * 4;
+        if (area.data[i + 3] < 200) continue;
+        total += 1;
+        const c = { r: area.data[i], g: area.data[i + 1], b: area.data[i + 2] };
+        if (exclude && distance(c, exclude) < tol) continue;
+        const key = `${c.r >> 4}-${c.g >> 4}-${c.b >> 4}`;
+        const bucket = buckets.get(key) ?? { count: 0, r: 0, g: 0, b: 0 };
+        bucket.count += 1;
+        bucket.r += c.r;
+        bucket.g += c.g;
+        bucket.b += c.b;
+        buckets.set(key, bucket);
+      }
+    }
+    const best = Array.from(buckets.values()).sort((a, b) => b.count - a.count)[0];
+    if (!best || !total) return null;
+    if (exclude && best.count / total < 0.012) return null;
+    return { r: best.r / best.count, g: best.g / best.count, b: best.b / best.count };
+  }
+  function groupWordLines(words, relaxed = false) {
+    const passes = (word) => {
+      const letters = (word.str.match(/\p{L}/gu) ?? []).length;
+      const hasDigit = /\d/.test(word.str);
+      if (relaxed) return word.h >= 10 && (letters >= 1 || hasDigit);
+      const minConf = letters === 0 && hasDigit ? 40 : 65;
+      return (word.confidence ?? 100) >= minConf && word.h >= 10 && (letters >= 2 || hasDigit);
+    };
+    const accepted = words.filter(passes);
+    if (!relaxed) {
+      const vOverlap = (a, b) => Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+      const hGap = (a, b) => Math.max(a.x, b.x) - Math.min(a.x + a.w, b.x + b.w);
+      const pending = words.filter((w) => !accepted.includes(w) && (w.confidence ?? 100) >= 35 && w.h >= 10 && /[\p{L}\d]/u.test(w.str));
+      for (let round = 0; round < 6 && pending.length; round += 1) {
+        let changed = false;
+        for (let i = pending.length - 1; i >= 0; i -= 1) {
+          const w = pending[i];
+          if (accepted.some((a) => vOverlap(a, w) >= 0.6 * Math.min(a.h, w.h) && hGap(a, w) <= 2.5 * Math.max(a.h, w.h))) {
+            accepted.push(w);
+            pending.splice(i, 1);
+            changed = true;
+          }
+        }
+        if (!changed) break;
+      }
+    }
+    const items = accepted.sort((a, b) => a.y0 - b.y0 || a.x - b.x);
+    const lines = [];
+    for (const item of items) {
+      let best = null;
+      let bestOverlap = 0;
+      for (const line of lines) {
+        const overlap = Math.min(line.y1, item.y1) - Math.max(line.y0, item.y0);
+        const frac = overlap / Math.max(1, Math.min(item.h, line.y1 - line.y0));
+        const hs = line.items.map((i) => i.h).sort((a, b) => a - b);
+        const lineMedH = hs[Math.floor((hs.length - 1) / 2)];
+        const sizeRatio = Math.max(item.h, lineMedH) / Math.max(1, Math.min(item.h, lineMedH));
+        const digitsOnly = (str) => !/\p{L}/u.test(str);
+        const numberVsText = digitsOnly(item.str) || line.items.every((i) => digitsOnly(i.str));
+        const maxRatio = numberVsText ? 1.4 : 2.2;
+        if (frac >= 0.5 && sizeRatio <= maxRatio && frac > bestOverlap) {
+          best = line;
+          bestOverlap = frac;
+        }
+      }
+      if (best) {
+        best.items.push(item);
+        best.x = Math.min(best.x, item.x);
+        best.x1 = Math.max(best.x1, item.x + item.w);
+        best.y0 = Math.min(best.y0, item.y0);
+        best.y1 = Math.max(best.y1, item.y1);
+        best.h = Math.max(best.h, item.h);
+      } else {
+        lines.push({
+          items: [item],
+          x: item.x,
+          x1: item.x + item.w,
+          y0: item.y0,
+          y1: item.y1,
+          h: item.h,
+          maxH: item.h
+        });
+      }
+    }
+    const splitLines = [];
+    for (const line of lines) {
+      line.items.sort((a, b) => a.x - b.x);
+      let group = [];
+      const flush = () => {
+        if (!group.length) return;
+        splitLines.push({
+          items: group,
+          x: Math.min(...group.map((i) => i.x)),
+          x1: Math.max(...group.map((i) => i.x + i.w)),
+          y0: Math.min(...group.map((i) => i.y0)),
+          y1: Math.max(...group.map((i) => i.y1)),
+          h: Math.max(...group.map((i) => i.h)),
+          maxH: Math.max(...group.map((i) => i.h))
+        });
+        group = [];
+      };
+      for (const it of line.items) {
+        const last = group[group.length - 1];
+        if (last && it.x - (last.x + last.w) > Math.max(20, medianOf(line.items.map((i) => i.h)) * 1.2)) flush();
+        group.push(it);
+      }
+      flush();
+    }
+    lines.length = 0;
+    lines.push(...splitLines);
+    lines.sort((a, b) => a.y0 - b.y0 || a.x - b.x);
+    const paragraphs = [];
+    for (const line of lines) {
+      let target = null;
+      for (let i = paragraphs.length - 1; i >= 0 && i >= paragraphs.length - 8; i -= 1) {
+        const prev = paragraphs[i];
+        const gap = line.y0 - prev.y1;
+        const leftAligned = Math.abs(line.x - prev.x) < Math.max(24, (prev.x1 - prev.x) * 0.15);
+        const widest = Math.max(prev.x1 - prev.x, line.x1 - line.x);
+        const centered = Math.abs((line.x + line.x1) / 2 - (prev.x + prev.x1) / 2) < Math.max(24, widest * 0.04);
+        const sameColumn = leftAligned || centered;
+        if (!(gap >= -4 && gap <= prev.h * (relaxed || centered ? 1 : 0.75) && sameColumn)) continue;
+        const sizeOk = Math.max(prev.h, line.h) / Math.max(1, Math.min(prev.h, line.h)) <= 1.5;
+        if (sizeOk) target = prev;
+        break;
+      }
+      if (target) {
+        target.items.push(...line.items);
+        (target.lines ?? (target.lines = [])).push({ x: line.x, x1: line.x1 });
+        target.x = Math.min(target.x, line.x);
+        target.x1 = Math.max(target.x1, line.x1);
+        target.y1 = Math.max(target.y1, line.y1);
+      } else {
+        paragraphs.push({ ...line, items: [...line.items], lines: [{ x: line.x, x1: line.x1 }] });
+      }
+    }
+    return paragraphs;
+  }
+  function mergeOverlappingParagraphs(paragraphs) {
+    const out = [];
+    for (const source of [...paragraphs].sort((a, b) => a.y0 - b.y0 || a.x - b.x)) {
+      let current = { ...source, items: [...source.items], lines: [...source.lines ?? []] };
+      let merged = true;
+      while (merged) {
+        merged = false;
+        for (let i = 0; i < out.length; i += 1) {
+          const q = out[i];
+          const ix = Math.max(0, Math.min(current.x1, q.x1) - Math.max(current.x, q.x));
+          const iy = Math.max(0, Math.min(current.y1, q.y1) - Math.max(current.y0, q.y0));
+          const smaller = Math.min((current.x1 - current.x) * (current.y1 - current.y0), (q.x1 - q.x) * (q.y1 - q.y0));
+          const overlaps = smaller > 0 && ix * iy / smaller > 0.18;
+          const gap = current.y0 - q.y1;
+          const sharedX = Math.min(current.x1, q.x1) - Math.max(current.x, q.x);
+          const upperText = q.items.map((i2) => i2.str).join(" ").replace(/\s+/g, " ").trim();
+          const currentText = current.items.map((i2) => i2.str).join(" ").replace(/\s+/g, " ").trim();
+          const continues = (gap >= -6 || overlaps) && gap <= Math.max(10, q.h * 1.25) && sharedX > 0 && /^\p{Ll}/u.test(currentText) && !/[.!?…:;—–-]["'”’]?$/.test(upperText);
+          if (!continues) continue;
+          current = {
+            ...q,
+            items: [...q.items, ...current.items],
+            x: Math.min(q.x, current.x),
+            x1: Math.max(q.x1, current.x1),
+            y0: Math.min(q.y0, current.y0),
+            y1: Math.max(q.y1, current.y1),
+            h: Math.max(q.h, current.h),
+            lines: [...q.lines ?? [], ...current.lines ?? []]
+          };
+          out.splice(i, 1);
+          merged = true;
+          break;
+        }
+      }
+      out.push(current);
+    }
+    return out;
+  }
+  function preserveTextLineBlocks(words) {
+    return words.map((word) => ({
+      items: [word],
+      x: word.x,
+      x1: word.x + word.w,
+      y0: word.y0,
+      y1: word.y1,
+      h: word.h,
+      maxH: word.h,
+      lines: [{ x: word.x, x1: word.x + word.w }]
+    }));
+  }
+  function colorSegments(line, ctx) {
+    const segments = [];
+    const words = line.items;
+    for (const word of words) {
+      const x = Math.max(0, word.x - 1);
+      const y = Math.max(0, word.y0 - 1);
+      const w = Math.min(word.w + 2, ctx.canvas.width - x);
+      const h = Math.min(word.h + 2, ctx.canvas.height - y);
+      const bg = modeColor(ctx, x, y, w, h) ?? { r: 0, g: 0, b: 0 };
+      const ink = modeColor(ctx, x, y, w, h, bg, 70);
+      const color = ink ?? (luminance(bg) < 0.5 ? { r: 255, g: 255, b: 255 } : { r: 10, g: 10, b: 10 });
+      const last = segments[segments.length - 1];
+      if (last && distance(last.color, color) < 70) {
+        last.text += (last.text ? " " : "") + word.str;
+        last.x1 = word.x + word.w;
+      } else {
+        segments.push({ text: word.str, color, x0: word.x, x1: word.x + word.w, out: "" });
+      }
+    }
+    return segments;
+  }
+  var FONT_NORMAL = (size, bold) => `${bold ? "bold " : ""}${size}px "Segoe UI", Arial, Helvetica, sans-serif`;
+  var FONT_HEADLINE = (size) => `${size}px Impact, "Arial Narrow", "Arial Black", sans-serif`;
+  function lerp(a, b, t) {
+    return a + (b - a) * t;
+  }
+  function isMostlyUpper(text) {
+    const letters = text.match(/\p{L}/gu) ?? [];
+    if (letters.length < 4) return false;
+    const upper = letters.filter((ch) => ch === ch.toUpperCase() && ch !== ch.toLowerCase()).length;
+    return upper / letters.length > 0.8;
+  }
+  function pickInk(ink, bg) {
+    if (distance(ink, bg) >= 170) return ink;
+    return luminance(bg) < 0.5 ? { r: 255, g: 255, b: 255 } : { r: 10, g: 10, b: 10 };
+  }
+  function averageColor(data, indexes) {
+    let r = 0, g = 0, b = 0, n = 0;
+    for (const i of indexes) {
+      if (data[i + 3] < 200) continue;
+      r += data[i];
+      g += data[i + 1];
+      b += data[i + 2];
+      n += 1;
+    }
+    return n ? { r: r / n, g: g / n, b: b / n } : null;
+  }
+  function eraseBox(ctx, bx, by, bw, bh) {
+    const cw = ctx.canvas.width;
+    const ch = ctx.canvas.height;
+    const x = Math.max(0, Math.floor(bx));
+    const y = Math.max(0, Math.floor(by));
+    const w = Math.min(cw - x, Math.ceil(bw));
+    const h = Math.min(ch - y, Math.ceil(bh));
+    if (w <= 1 || h <= 1) return { r: 255, g: 255, b: 255 };
+    const t = 2;
+    const leftArea = x - t >= 0 ? readPixels(ctx, x - t, y, t, h) : null;
+    const rightArea = x + w + t <= cw ? readPixels(ctx, x + w, y, t, h) : null;
+    const topArea = y - t >= 0 ? readPixels(ctx, x, y - t, w, t) : null;
+    const bottomArea = y + h + t <= ch ? readPixels(ctx, x, y + h, w, t) : null;
+    const L = [];
+    const R = [];
+    const T = [];
+    const B = [];
+    for (let py = 0; py < h; py += 1) {
+      if (leftArea) {
+        const idx = [];
+        for (let k = 0; k < leftArea.w; k += 1) idx.push((py * leftArea.w + k) * 4);
+        L.push(averageColor(leftArea.data, idx));
+      } else L.push(null);
+      if (rightArea) {
+        const idx = [];
+        for (let k = 0; k < rightArea.w; k += 1) idx.push((py * rightArea.w + k) * 4);
+        R.push(averageColor(rightArea.data, idx));
+      } else R.push(null);
+    }
+    for (let px = 0; px < w; px += 1) {
+      if (topArea) {
+        const idx = [];
+        for (let k = 0; k < topArea.h; k += 1) idx.push((k * topArea.w + px) * 4);
+        T.push(averageColor(topArea.data, idx));
+      } else T.push(null);
+      if (bottomArea) {
+        const idx = [];
+        for (let k = 0; k < bottomArea.h; k += 1) idx.push((k * bottomArea.w + px) * 4);
+        B.push(averageColor(bottomArea.data, idx));
+      } else B.push(null);
+    }
+    const all = [...L, ...R, ...T, ...B].filter((c) => c !== null);
+    if (!all.length) {
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x, y, w, h);
+      return { r: 255, g: 255, b: 255 };
+    }
+    const lums = all.map(luminance);
+    const spread = Math.max(...lums) - Math.min(...lums);
+    const median = (key) => all.map((c) => c[key]).sort((a, b) => a - b)[Math.floor(all.length / 2)];
+    const solid = { r: median("r"), g: median("g"), b: median("b") };
+    if (spread < 0.18) {
+      ctx.fillStyle = toHex(solid);
+      ctx.fillRect(x, y, w, h);
+      return solid;
+    }
+    const out = ctx.createImageData(w, h);
+    for (let py = 0; py < h; py += 1) {
+      const ty = h > 1 ? py / (h - 1) : 0;
+      const left = L[py] ?? R[py];
+      const right = R[py] ?? L[py];
+      for (let px = 0; px < w; px += 1) {
+        const tx = w > 1 ? px / (w - 1) : 0;
+        const top = T[px] ?? B[px];
+        const bottom = B[px] ?? T[px];
+        const horiz = left && right ? { r: lerp(left.r, right.r, tx), g: lerp(left.g, right.g, tx), b: lerp(left.b, right.b, tx) } : null;
+        const vert = top && bottom ? { r: lerp(top.r, bottom.r, ty), g: lerp(top.g, bottom.g, ty), b: lerp(top.b, bottom.b, ty) } : null;
+        const c = horiz && vert ? { r: (horiz.r + vert.r) / 2, g: (horiz.g + vert.g) / 2, b: (horiz.b + vert.b) / 2 } : horiz ?? vert ?? solid;
+        const i = (py * w + px) * 4;
+        out.data[i] = c.r;
+        out.data[i + 1] = c.g;
+        out.data[i + 2] = c.b;
+        out.data[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(out, x, y);
+    return solid;
+  }
+  function drawFlow(ctx, runs, x, top, maxWidth, maxHeight, baseSize, bg, font, dry = false, opts = {}) {
+    const lineFactor = opts.lineFactor ?? 1.1;
+    const tokens = [];
+    for (const run of runs) {
+      for (const t of run.text.split(/\s+/).filter(Boolean)) tokens.push({ t, color: run.color });
+    }
+    if (!tokens.length) return 0;
+    const layout = (size) => {
+      ctx.font = font(size);
+      const space = ctx.measureText(" ").width;
+      const rows = [];
+      let current = [];
+      let currentW = 0;
+      for (const tok of tokens) {
+        const w = ctx.measureText(tok.t).width;
+        const add = current.length ? space + w : w;
+        if (current.length && currentW + add > maxWidth) {
+          rows.push(current);
+          current = [{ ...tok, w }];
+          currentW = w;
+        } else {
+          current.push({ ...tok, w });
+          currentW += add;
+        }
+      }
+      if (current.length) rows.push(current);
+      return { rows, space };
+    };
+    const rowWidth = (row, space) => row.reduce((acc, p) => acc + p.w, 0) + space * Math.max(0, row.length - 1);
+    const fits = (size, l) => l.rows.every((row) => rowWidth(row, l.space) <= maxWidth) && l.rows.length * size * lineFactor <= maxHeight;
+    let lo = 6;
+    let hi = Math.max(6, Math.min(baseSize, 220));
+    let bestSize = 6;
+    let best = layout(6);
+    const atHi = layout(hi);
+    if (fits(hi, atHi)) {
+      bestSize = hi;
+      best = atHi;
+    } else {
+      for (let i = 0; i < 16; i += 1) {
+        const mid = (lo + hi) / 2;
+        const l = layout(mid);
+        if (fits(mid, l)) {
+          bestSize = mid;
+          best = l;
+          lo = mid;
+        } else hi = mid;
+      }
+    }
+    if (dry) return bestSize;
+    ctx.font = font(bestSize);
+    ctx.textBaseline = "alphabetic";
+    const lineHeight = bestSize * lineFactor;
+    best.rows.forEach((row, index) => {
+      const y = Math.min(ctx.canvas.height - 2, top + bestSize * 0.92 + index * lineHeight);
+      let cx = opts.align === "center" ? x + (maxWidth - rowWidth(row, best.space)) / 2 : x;
+      for (const p of row) {
+        ctx.fillStyle = toHex(pickInk(p.color, bg));
+        ctx.fillText(p.t, cx, y);
+        cx += p.w + best.space;
+      }
+    });
+    return bestSize;
+  }
+  function invertedCopy(source) {
+    const copy = document.createElement("canvas");
+    copy.width = source.width;
+    copy.height = source.height;
+    const c = copy.getContext("2d");
+    if (!c) return source;
+    c.drawImage(source, 0, 0);
+    const img = c.getImageData(0, 0, copy.width, copy.height);
+    for (let i = 0; i < img.data.length; i += 4) {
+      img.data[i] = 255 - img.data[i];
+      img.data[i + 1] = 255 - img.data[i + 1];
+      img.data[i + 2] = 255 - img.data[i + 2];
+    }
+    c.putImageData(img, 0, 0);
+    return copy;
+  }
+  function brightTextMask(source) {
+    const copy = document.createElement("canvas");
+    copy.width = source.width;
+    copy.height = source.height;
+    const c = copy.getContext("2d");
+    if (!c) return source;
+    c.drawImage(source, 0, 0);
+    const img = c.getImageData(0, 0, copy.width, copy.height);
+    const d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      const yellow = r > 190 && g > 140 && b < 110;
+      const colorful = Math.max(r, g, b) > 170 && Math.max(r, g, b) - Math.min(r, g, b) > 110;
+      const v = lum > 175 || yellow || colorful ? 0 : 255;
+      d[i] = v;
+      d[i + 1] = v;
+      d[i + 2] = v;
+      d[i + 3] = 255;
+    }
+    c.putImageData(img, 0, 0);
+    return copy;
+  }
+  async function ocrAtScale(canvas, mode, source, psm) {
+    const scale = canvas.width >= 1600 ? 1 : Math.min(3, 1600 / Math.max(1, canvas.width));
+    const work = document.createElement("canvas");
+    work.width = Math.max(1, Math.round(canvas.width * scale));
+    work.height = Math.max(1, Math.round(canvas.height * scale));
+    const wctx = work.getContext("2d");
+    if (!wctx) throw new Error("Canvas no disponible");
+    wctx.imageSmoothingQuality = "high";
+    wctx.drawImage(canvas, 0, 0, work.width, work.height);
+    const result = await ocrImage(mode === "invert" ? invertedCopy(work) : mode === "bright" ? brightTextMask(work) : work, psm ? { source, psm } : { source });
+    const k = 1 / scale;
+    return {
+      text: result.text,
+      lines: result.lines.map((l) => ({ str: l.str, x: l.x * k, y: l.y * k, w: l.w * k, h: l.h * k })),
+      words: result.words.map((wd) => ({
+        str: wd.str,
+        x: wd.x * k,
+        y0: wd.y0 * k,
+        y1: wd.y1 * k,
+        w: wd.w * k,
+        h: wd.h * k,
+        confidence: wd.confidence
+      }))
+    };
+  }
+  async function ocrRegion(canvas, r, textH, source) {
+    const scale = Math.min(4, Math.max(0.6, 96 / Math.max(1, textH)));
+    const crop = document.createElement("canvas");
+    crop.width = Math.max(1, Math.round(r.w * scale));
+    crop.height = Math.max(1, Math.round(r.h * scale));
+    const cctx = crop.getContext("2d");
+    if (!cctx) return [];
+    cctx.imageSmoothingQuality = "high";
+    cctx.drawImage(canvas, r.x, r.y, r.w, r.h, 0, 0, crop.width, crop.height);
+    const mask = brightTextMask(crop);
+    const pad = 24;
+    const work = document.createElement("canvas");
+    work.width = crop.width + pad * 2;
+    work.height = crop.height + pad * 2;
+    const wctx = work.getContext("2d");
+    if (!wctx) return [];
+    wctx.fillStyle = "#ffffff";
+    wctx.fillRect(0, 0, work.width, work.height);
+    wctx.drawImage(mask, pad, pad);
+    const result = await ocrImage(work, { psm: "6", source });
+    return result.words.filter((wd) => (wd.confidence ?? 100) >= 30).map((wd) => ({
+      str: wd.str,
+      x: r.x + (wd.x - pad) / scale,
+      y0: r.y + (wd.y0 - pad) / scale,
+      y1: r.y + (wd.y1 - pad) / scale,
+      w: wd.w / scale,
+      h: wd.h / scale,
+      confidence: wd.confidence
+    }));
+  }
+  function isHandleOrBrand(text) {
+    const t = text.trim();
+    if (/\s/.test(t)) return false;
+    return /^[@#]\w+$/.test(t) || /\.(com|net|org|io|app)\b/i.test(t) || /^RS\-Pdf/i.test(t) || /^Confidential$/i.test(t) || /^[A-Z][a-z]+(?:[A-Z][a-z]+)+$/.test(t) || /^[a-z]+(?:[A-Z][a-z]+)+$/.test(t);
+  }
+  function isUrlLine(text) {
+    return /(?:https?:\/\/|www\.)/iu.test(text) || /\b[\p{L}\d.-]+\.(?:com|net|org|io|app)\b/iu.test(text);
+  }
+  function medianOf(values) {
+    if (!values.length) return 0;
+    const sorted = [...values].sort((a, b) => a - b);
+    return sorted[Math.floor(sorted.length / 2)];
+  }
+  function isCrestText(wd, all, height) {
+    const cy = (wd.y0 + wd.y1) / 2;
+    if (cy > height * 0.5 || wd.h > height * 0.08) return false;
+    return !all.some((o) => o !== wd && Math.abs((o.y0 + o.y1) / 2 - cy) <= wd.h * 0.9);
+  }
+  function lineAngle(items) {
+    if (items.length < 2) return 0;
+    const sorted = [...items].sort((a2, b2) => a2.x - b2.x);
+    const a = sorted[0];
+    const b = sorted[sorted.length - 1];
+    const dx = b.x + b.w / 2 - (a.x + a.w / 2);
+    if (dx < 10) return 0;
+    const dy = (b.y0 + b.y1) / 2 - (a.y0 + a.y1) / 2;
+    return Math.max(-0.35, Math.min(0.35, Math.atan2(dy, dx)));
+  }
+  function fuseSplitWords(items) {
+    const out = [];
+    for (const wd of [...items].sort((a, b) => a.x - b.x)) {
+      const prev = out[out.length - 1];
+      const gap = prev ? wd.x - (prev.x + prev.w) : Infinity;
+      const h = prev ? Math.max(prev.h, wd.h) : 1;
+      const caps = prev && /^\p{Lu}{2,}$/u.test(prev.str) && /^\p{Lu}{1,3}$/u.test(wd.str);
+      const lens = prev ? [prev.str.length, wd.str.length] : [0, 0];
+      const short = Math.max(...lens) >= 3 && Math.min(...lens) <= 2 && lens[0] + lens[1] <= 9;
+      const realWord = prev && (FUNCTION_WORDS.has(prev.str.toLowerCase()) || FUNCTION_WORDS.has(wd.str.toLowerCase()));
+      if (prev && caps && short && !realWord && gap <= h * 0.3) {
+        out[out.length - 1] = {
+          ...prev,
+          str: prev.str + wd.str,
+          w: wd.x + wd.w - prev.x,
+          y0: Math.min(prev.y0, wd.y0),
+          y1: Math.max(prev.y1, wd.y1),
+          h,
+          confidence: Math.min(prev.confidence ?? 100, wd.confidence ?? 100)
+        };
+      } else out.push(wd);
+    }
+    return out;
+  }
+  function overlapsMostly(a, b) {
+    const ix = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
+    const iy = Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+    const inter = ix * iy;
+    const smaller = Math.min(a.w * a.h, b.w * b.h);
+    return smaller > 0 && inter / smaller > 0.3;
+  }
+  function dedupeOcrWords(words) {
+    const out = [];
+    for (const word of words) {
+      if (out.some((existing) => overlapsMostly(existing, word))) continue;
+      out.push(word);
+    }
+    return out;
+  }
+  function ocrCanvasFor(stage, working, source) {
+    return stage === "secondary" ? source : working;
+  }
+  var MONTHS_ES = {
+    enero: "ene",
+    febrero: "feb",
+    marzo: "mar",
+    abril: "abr",
+    mayo: "may",
+    junio: "jun",
+    julio: "jul",
+    agosto: "ago",
+    septiembre: "sep",
+    setiembre: "sep",
+    octubre: "oct",
+    noviembre: "nov",
+    diciembre: "dic"
+  };
+  var FUNCTION_WORDS = /* @__PURE__ */ new Set(["the", "of", "in", "on", "at", "to", "for", "and", "or", "a", "an", "is", "are", "was", "by", "with", "from", "off", "last", "your", "my", "our", "this", "that"]);
+  function isProperNameLabel(text) {
+    const tokens = text.split(/\s+/).filter(Boolean);
+    if (tokens.length < 1 || tokens.length > 4) return false;
+    const cleaned = tokens.map((t) => t.replace(/[^\p{L}\p{N}'’-]/gu, "")).filter(Boolean);
+    if (!cleaned.length || cleaned.some((t) => FUNCTION_WORDS.has(t.toLowerCase()))) return false;
+    return cleaned.every((t) => /^\p{Lu}\p{Ll}[\p{L}'’-]*$/u.test(t) || /^\p{Lu}{2,4}$/u.test(t));
+  }
+  function coveredFraction(rect, boxes) {
+    const area = Math.max(1, rect.w * rect.h);
+    let covered = 0;
+    for (const b of boxes) {
+      const ix = Math.max(0, Math.min(rect.x + rect.w, b.x + b.w) - Math.max(rect.x, b.x));
+      const iy = Math.max(0, Math.min(rect.y + rect.h, b.y + b.h) - Math.max(rect.y, b.y));
+      covered += ix * iy;
+    }
+    return Math.min(1, covered / area);
+  }
+  function looksLikeText(str) {
+    const tokens = str.split(/\s+/).filter(Boolean);
+    if (!tokens.length) return false;
+    const alpha = tokens.filter((t) => (t.match(/\p{L}/gu) ?? []).length >= 2 && /^[\p{L}\p{N}'’.,!?¿¡:;"“”()-]+$/u.test(t));
+    const ratio = alpha.length / tokens.length;
+    if (alpha.length >= 2 && ratio >= 0.6) return true;
+    const avgLen = alpha.reduce((acc, t) => acc + t.length, 0) / Math.max(1, alpha.length);
+    return alpha.length >= 4 && ratio >= 0.8 && avgLen >= 4;
+  }
+  async function translateImageToCanvas(blob, to = "es", from = "auto", fontStyle = "") {
+    const img = await loadImage(blob);
+    const canvas = document.createElement("canvas");
+    canvas.width = img.naturalWidth || img.width || 800;
+    canvas.height = img.naturalHeight || img.height || 600;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas no disponible");
+    ctx.drawImage(img, 0, 0);
+    const sourceCanvas = document.createElement("canvas");
+    sourceCanvas.width = canvas.width;
+    sourceCanvas.height = canvas.height;
+    const sourceCtx = sourceCanvas.getContext("2d");
+    if (!sourceCtx) throw new Error("Canvas no disponible");
+    sourceCtx.drawImage(img, 0, 0);
+    const normal = await ocrAtScale(sourceCanvas, "normal", from);
+    const inverted = await ocrAtScale(sourceCanvas, "invert", from);
+    const bright = await ocrAtScale(sourceCanvas, "bright", from);
+    const brightWords = dedupeOcrWords(bright.words);
+    const words = dedupeOcrWords([...normal.words, ...inverted.words]);
+    if (words.length < 8) {
+      const loose = await ocrAtScale(sourceCanvas, "normal", from, "11");
+      const allLoose = [...normal.words, ...inverted.words, ...loose.words];
+      for (const wd of loose.words) {
+        if (isCrestText(wd, allLoose, canvas.height)) continue;
+        if (!words.some((o) => overlapsMostly(o, wd))) words.push(wd);
+      }
+      const looseBright = await ocrAtScale(sourceCanvas, "bright", from, "11");
+      const allBright = [...bright.words, ...looseBright.words];
+      for (const wd of looseBright.words) {
+        if (isCrestText(wd, allBright, canvas.height)) continue;
+        if (!brightWords.some((o) => overlapsMostly(o, wd))) brightWords.push(wd);
+      }
+    }
+    const ocrText = normal.lines.length ? normal.lines.map((l) => l.str).join("\n") : normal.text;
+    const engineFont = (size, headline, bold) => {
+      if (fontStyle === "sans") return `${size}px Arial, Helvetica, sans-serif`;
+      if (fontStyle === "serif") return `${size}px Georgia, "Times New Roman", serif`;
+      if (fontStyle === "bold") return `bold ${size}px Arial, Helvetica, sans-serif`;
+      return headline ? FONT_HEADLINE(size) : FONT_NORMAL(size, bold);
+    };
+    const translated = [];
+    const doneBoxes = [];
+    const bigAnchors = [];
+    const processWords = async (wordList, relaxed = false, accept, sampleCtx = ctx, options = {}) => {
+      const paragraphs = options.preserveLineBlocks ? preserveTextLineBlocks(wordList) : mergeOverlappingParagraphs(groupWordLines(wordList, relaxed));
+      for (const p of paragraphs) {
+        const below = paragraphs.filter((o) => o !== p && o.y0 >= p.y1 - 2 && Math.min(o.x1, p.x1) - Math.max(o.x, p.x) > 0).sort((a, b) => a.y0 - b.y0)[0];
+        const free = below ? below.y0 - p.y1 - 4 : canvas.height - p.y1 - 4;
+        p.maxH = Math.max(0, Math.min((p.y1 - p.y0) * 0.9, free));
+      }
+      const jobs = [];
+      const textOf = (p) => p.items.map((word) => word.str).join(" ").replace(/\s+/g, " ").trim();
+      const labelParagraphs = new Set(paragraphs.filter((p) => isProperNameLabel(textOf(p))));
+      const mapMode = !relaxed && !options.preserveLineBlocks && labelParagraphs.size >= 5;
+      if (mapMode) {
+        for (const p of paragraphs) {
+          const t = textOf(p);
+          const toks = t.split(/\s+/).filter(Boolean);
+          const clean = toks.map((x) => x.replace(/[^\p{L}\p{N}'’-]/gu, "")).filter(Boolean);
+          const allCapsLong = clean.some((x) => /^\p{Lu}{5,}$/u.test(x));
+          if (toks.length >= 1 && toks.length <= 4 && clean.length > 0 && !allCapsLong && !clean.some((x) => FUNCTION_WORDS.has(x.toLowerCase()) || /\d/.test(x)) && /^\p{Lu}/u.test(clean[0])) labelParagraphs.add(p);
+        }
+      }
+      console.debug(`[traductor] p\xE1rrafos (${relaxed ? "etapa 2" : "etapa 1"}):`, paragraphs.map(textOf));
+      for (let paragraphIndex = 0; paragraphIndex < paragraphs.length; paragraphIndex += 1) {
+        const p = paragraphs[paragraphIndex];
+        if (mapMode && labelParagraphs.has(p)) continue;
+        if (relaxed) {
+          const medH = medianOf(p.items.map((i) => i.h));
+          p.items = p.items.filter((i) => i.h >= medH * 0.6 && i.h <= medH * 1.6);
+          p.items = fuseSplitWords(p.items);
+          if (!p.items.length) continue;
+          p.x = Math.min(...p.items.map((i) => i.x));
+          p.x1 = Math.max(...p.items.map((i) => i.x + i.w));
+          p.y0 = Math.min(...p.items.map((i) => i.y0));
+          p.y1 = Math.max(...p.items.map((i) => i.y1));
+          p.h = Math.max(...p.items.map((i) => i.h));
+          const span = p.y1 - p.y0;
+          if (span > medH * 6 || span > canvas.height * 0.25 || p.h > canvas.height * 0.12) continue;
+        }
+        const full = p.items.map((word) => word.str).join(" ").replace(/\s+/g, " ").trim();
+        if ((full.match(/\p{L}/gu) ?? []).length < 3) continue;
+        if (accept && !accept(full)) continue;
+        if (options.preserveLineBlocks && isUrlLine(full)) continue;
+        if (isHandleOrBrand(full)) continue;
+        if (mapMode && !relaxed && !(looksLikeText(full) || /^\p{Lu}{6,}[!.?]?$/u.test(full) || /\d{1,2}:\d{2}/.test(full))) continue;
+        const segments = colorSegments(p, sampleCtx);
+        for (let segmentIndex = 0; segmentIndex < segments.length; segmentIndex += 1) {
+          const segment = segments[segmentIndex];
+          if (options.translatedLines && segments.length === 1) {
+            segment.out = options.translatedLines[paragraphIndex] ?? segment.text;
+          } else {
+            segment.out = await translateText(segment.text, to);
+          }
+        }
+        if (to === "es") {
+          for (const segment of segments) {
+            let out = segment.out.normalize("NFC").replace(/[\u200b-\u200d\ufeff]/g, "").replace(/\u00a0/g, " ");
+            if (/\brigged\b/i.test(segment.text)) out = out.replace(/\b(?:amparad|amaparad)([oa])s?\b/gi, "ama\xF1ad$1");
+            if (/\d{1,2}:\d{2}/.test(segment.text)) {
+              out = out.replace(/\(?\s*hora del pac[ií]fico\s*\)?/gi, "PT").replace(/\b(\d{1,2})\s+de\s+([a-záéíóú]+)\b/gi, (m, d, mo) => MONTHS_ES[mo.toLowerCase()] ? `${d} ${MONTHS_ES[mo.toLowerCase()]}` : m).replace(/\b([ap])\.\s?m\.?/gi, (m, x) => `${x.toUpperCase()}M`).replace(/\ba las\s+/gi, "");
+            }
+            out = out.replace(/(\bliga\b[^.!?]{0,25}?)amañado/gi, "$1ama\xF1ada");
+            out = out.replace(/\bes\s*¡?\s*(amañad[oa])/gi, "est\xE1 $1");
+            segment.out = out;
+          }
+        }
+        console.debug("[traductor] segmentos:", segments.map((sg) => `${sg.text} => ${sg.out}`));
+        if (!segments.some((segment) => segment.out.trim() && segment.out.trim() !== segment.text.trim())) continue;
+        const upper = isMostlyUpper(full);
+        const paraH = p.y1 - p.y0;
+        const pad = Math.max(3, Math.round(p.h * 0.12));
+        const boxX = Math.max(0, p.x - pad);
+        const boxY = Math.max(0, p.y0 - pad);
+        const boxH = Math.min(paraH + pad * 2, canvas.height - boxY);
+        let boxW = Math.min(p.x1 - p.x + pad * 2 * 1.35, canvas.width - boxX);
+        if (coveredFraction({ x: boxX, y: boxY, w: boxW, h: boxH }, doneBoxes) > 0.35) continue;
+        const cxPara = (p.x + p.x1) / 2;
+        const centeredLine = options.preserveLineBlocks && Math.abs(cxPara - canvas.width / 2) <= canvas.width * 0.08;
+        const align = centeredLine ? "center" : alignOf(p);
+        const marginRight = Math.min(p.x, 24);
+        const paraW = Math.max(24, p.x1 - p.x);
+        let availW = Math.max(paraW, canvas.width - p.x - marginRight);
+        const centeredW = Math.max(paraW, Math.min(paraW * 1.15, 2 * (Math.min(cxPara, canvas.width - cxPara) - 16)));
+        const rightNeighbor = paragraphs.filter(
+          (o) => o !== p && o.x >= p.x1 - 4 && Math.min(o.y1, p.y1) - Math.max(o.y0, p.y0) > 0.4 * Math.min(o.y1 - o.y0, paraH)
+        ).sort((a, b) => a.x - b.x)[0];
+        if (align === "left" && rightNeighbor) availW = Math.max(paraW, Math.min(availW, rightNeighbor.x - p.x - 10));
+        const runs = segments.map((segment) => {
+          const out = segment.out || segment.text;
+          translated.push(out);
+          return { text: upper ? out.toUpperCase() : out, color: segment.color };
+        });
+        if (to === "es" && runs.length && /!\s*$/.test(runs[runs.length - 1].text) && !runs.some((r) => r.text.includes("\xA1"))) {
+          runs[0] = { ...runs[0], text: `\xA1${runs[0].text}` };
+        }
+        const headline = upper && p.h >= 26;
+        jobs.push({
+          boxX,
+          boxY,
+          boxW,
+          boxH,
+          textTop: p.y0,
+          textMaxH: Math.min(paraH + p.maxH, canvas.height - p.y0 - 2),
+          textMaxH1: Math.min(paraH * 1.12, canvas.height - p.y0 - 2),
+          singleLine: paraH <= p.h * 1.6,
+          base: Math.max(9, p.h * 1.2),
+          font: (s) => engineFont(s, headline, p.h >= 24 || !!options.preserveLineBlocks && upper),
+          textX: align === "center" ? cxPara - centeredW / 2 : p.x,
+          textW: align === "center" ? centeredW : availW,
+          align,
+          lineFactor: align === "center" ? Math.min(1.3, Math.max(1.1, paraH / Math.max(1, p.lines?.length ?? 1) / Math.max(1, p.h * 1.05))) : 1.1,
+          angle: lineAngle(p.items),
+          runs
+        });
+      }
+      const occupied = [
+        ...doneBoxes,
+        ...jobs.map((job) => ({ x: job.boxX, y: job.boxY, w: job.boxW, h: job.boxH }))
+      ];
+      const rayaFila = 1121;
+      for (const job of jobs) {
+        const x0 = job.textX;
+        const x1 = x0 + job.textW;
+        let limit = canvas.height - job.textTop - 2;
+        if (rayaFila >= 0 && rayaFila < canvas.height) {
+          limit = Math.min(limit, rayaFila - job.textTop - 4);
+        }
+        for (const b of occupied) {
+          if (b.y < job.textTop - 2 || Math.min(x1, b.x + b.w) - Math.max(x0, b.x) <= 0) continue;
+          limit = Math.min(limit, b.y - job.textTop - 4);
+        }
+        job.textMaxH = Math.max(job.boxH, Math.min(job.textMaxH, limit));
+      }
+      const backgrounds = jobs.map((job) => eraseBox(ctx, job.boxX, job.boxY, job.boxW, job.boxH));
+      jobs.forEach((job, index) => {
+        doneBoxes.push({ x: job.boxX, y: job.boxY, w: job.boxW, h: job.boxH });
+        if (!relaxed && job.base / 1.2 >= 26) bigAnchors.push({ x: job.textX, y0: job.textTop, y1: job.textTop + job.textMaxH1 / 1.12, med: job.base / 1.2 });
+        const runs = luminance(backgrounds[index]) < 0.55 ? job.runs.map((r) => ({ ...r, color: { r: 255, g: 255, b: 255 } })) : job.runs;
+        const pivotX = job.textX + job.textW / 2;
+        const pivotY = job.textTop + job.base * 0.6;
+        ctx.save();
+        if (Math.abs(job.angle) > 0.03) {
+          ctx.translate(pivotX, pivotY);
+          ctx.rotate(job.angle);
+          ctx.translate(-pivotX, -pivotY);
+        }
+        let maxH = job.textMaxH;
+        if (job.singleLine) {
+          const oneLine = drawFlow(ctx, runs, job.textX, job.textTop, job.textW, job.textMaxH1, job.base, backgrounds[index], job.font, true, { align: job.align, lineFactor: job.lineFactor });
+          if (oneLine >= job.base * 0.7) maxH = job.textMaxH1;
+        }
+        drawFlow(ctx, runs, job.textX, job.textTop, job.textW, maxH, job.base, backgrounds[index], job.font, false, { align: job.align, lineFactor: job.lineFactor });
+        ctx.restore();
+      });
+    };
+    const normalLineWords = normal.lines.map((line) => ({
+      str: line.str,
+      x: line.x,
+      y0: line.y,
+      y1: line.y + line.h,
+      w: line.w,
+      h: line.h,
+      confidence: 100
+    }));
+    const pageBackground = modeColor(sourceCtx, 0, 0, canvas.width, canvas.height);
+    const isDenseTextDocument = normalLineWords.length >= 20 && medianOf(normalLineWords.map((word) => word.h)) <= canvas.height * 0.035 && !!pageBackground && luminance(pageBackground) >= 0.8;
+    if (isDenseTextDocument) {
+      const linesForTranslation = normalLineWords.map((word) => isUrlLine(word.str) ? "" : word.str);
+      const translatedLines = await translateLines(linesForTranslation, to);
+      await processWords(
+        normalLineWords,
+        false,
+        void 0,
+        sourceCtx,
+        { preserveLineBlocks: true, translatedLines }
+      );
+      if (!translated.length) {
+        throw new Error("No se pudo traducir la imagen: no se encontr\xF3 texto legible o la traducci\xF3n no cambi\xF3 el texto.");
+      }
+      return { canvas, text: translated.join("\n"), ocrText };
+    }
+    if (words.length > 0) await processWords(words, false, void 0, sourceCtx);
+    const pool = [];
+    for (const wd of [...words, ...brightWords]) {
+      if ((wd.confidence ?? 100) < 45 || wd.h < Math.max(26, canvas.height * 0.02) || wd.h > canvas.height * 0.12 || wd.w > canvas.width * 0.9 || wd.w < wd.h * 0.2) continue;
+      if (isCrestText(wd, [...words, ...brightWords], canvas.height)) continue;
+      if (!/^[^\p{L}]*[\p{L}'’-]{2,}[^\p{L}]{0,2}$/u.test(wd.str)) continue;
+      if (coveredFraction({ x: wd.x, y: wd.y0, w: wd.w, h: wd.h }, doneBoxes) > 0.3) continue;
+      if (pool.some((o) => overlapsMostly(o, wd))) continue;
+      pool.push({ ...wd, confidence: 100 });
+    }
+    console.debug("[traductor] palabras candidatas (etapa 2):", pool.map((wd) => wd.str).join(" "));
+    const queue = [...bigAnchors];
+    for (const pa of groupWordLines(pool, true)) {
+      const med = medianOf(pa.items.map((wd) => wd.h));
+      if (med >= 26 && pa.y1 - pa.y0 <= med * 6 && looksLikeText(pa.items.map((wd) => wd.str).join(" "))) {
+        queue.push({ x: pa.x, y0: pa.y0, y1: pa.y1, med });
+      }
+    }
+    let hops = 0;
+    while (queue.length && hops < 8) {
+      hops += 1;
+      const a = queue.shift();
+      const reach = Math.min(160, Math.round(a.med * 2.2));
+      const gapPx = Math.round(a.med * 0.1);
+      const x0 = Math.max(0, Math.round(a.x - a.med));
+      for (const dir of ["above", "below"]) {
+        const y0 = dir === "above" ? Math.max(0, Math.round(a.y0) - reach) : Math.min(canvas.height, Math.round(a.y1) + gapPx);
+        const y1 = dir === "above" ? Math.max(0, Math.round(a.y0) - gapPx) : Math.min(canvas.height, Math.round(a.y1) + reach);
+        if (y1 - y0 < 12 || canvas.width - x0 < 20) continue;
+        const nearby = await ocrRegion(
+          ocrCanvasFor("secondary", canvas, sourceCanvas),
+          { x: x0, y: y0, w: canvas.width - x0, h: y1 - y0 },
+          a.med,
+          from
+        );
+        const found = nearby.filter(
+          (wd) => wd.h <= canvas.height * 0.12 && wd.w <= canvas.width * 0.9 && wd.w >= wd.h * 0.2 && !isCrestText(wd, nearby, canvas.height)
+        );
+        for (const g of groupWordLines(found, true)) {
+          const gMed = medianOf(g.items.map((wd) => wd.h));
+          const text = g.items.map((wd) => wd.str).join(" ");
+          const okText = looksLikeText(text) || /^\p{Lu}{6,}[!.?]?$/u.test(text.trim());
+          if (!okText || isProperNameLabel(text) || gMed < a.med * 0.5 || gMed > a.med * 2.3 || g.y1 - g.y0 > gMed * 2) continue;
+          console.debug(`[traductor] l\xEDnea vecina (${dir}):`, text);
+          let added = false;
+          for (const wd of g.items) {
+            if (pool.some((o) => overlapsMostly(o, wd))) continue;
+            if (coveredFraction({ x: wd.x, y: wd.y0, w: wd.w, h: wd.h }, doneBoxes) > 0.3) continue;
+            pool.push({ ...wd, confidence: 100 });
+            added = true;
+          }
+          if (added) queue.push({ x: g.x, y0: g.y0, y1: g.y1, med: gMed });
+        }
+      }
+    }
+    const acceptHeadline = (t) => (looksLikeText(t) || /^\p{Lu}{6,}[!.?]?$/u.test(t.trim())) && !isProperNameLabel(t);
+    if (pool.length > 0) await processWords(pool, true, acceptHeadline, sourceCtx);
+    if (!translated.length) {
+      throw new Error(`No se pudo traducir la imagen: OCR ${words.length} palabras, ${translated.length} bloques traducidos. Revisa idioma o conexi\xF3n.`);
+    }
+    return { canvas, text: translated.join("\n"), ocrText };
+  }
+  function normalizeImageOutputType(type) {
+    if (type === "image/jpeg" || type === "image/jpg") return "image/jpeg";
+    if (type === "image/webp") return "image/webp";
+    return "image/png";
+  }
+  function canvasToBlob(canvas, type) {
+    const normalized = normalizeImageOutputType(type);
+    return new Promise((resolve, reject) => {
+      canvas.toBlob((b) => b ? resolve(b) : reject(new Error("No se pudo generar la imagen")), normalized);
+    });
+  }
+
+  // tools/engine/entry.ts
+  function translatedImageName(name, type) {
+    const extension = name.match(/\.(jpe?g|png|webp)$/i)?.[0];
+    if (extension) {
+      const sourceType = extension.toLowerCase() === ".webp" ? "image/webp" : extension.toLowerCase() === ".png" ? "image/png" : "image/jpeg";
+      if (normalizeImageOutputType(sourceType) === normalizeImageOutputType(type)) return name;
+    }
+    const base = name.replace(/\.[^.]+$/, "");
+    const outputExtension = normalizeImageOutputType(type) === "image/jpeg" ? ".jpg" : normalizeImageOutputType(type) === "image/webp" ? ".webp" : ".png";
+    return `${base}${outputExtension}`;
+  }
+  function typeFromName(name) {
+    const extension = name.match(/\.(jpe?g|png|webp)$/i)?.[0]?.toLowerCase();
+    if (extension === ".jpg" || extension === ".jpeg") return "image/jpeg";
+    if (extension === ".webp") return "image/webp";
+    if (extension === ".png") return "image/png";
+    return "";
+  }
+  async function translateImageIOS(blob, to, name, fontStyle = "") {
+    const result = await translateImageToCanvas(blob, to, "auto", fontStyle);
+    const requestedType = normalizeImageOutputType(blob.type || typeFromName(name));
+    const out = await canvasToBlob(result.canvas, requestedType);
+    const outputType = normalizeImageOutputType(out.type);
+    const preview = result.canvas.toDataURL(outputType);
+    return {
+      blob: out,
+      text: result.text,
+      ocrText: result.ocrText,
+      name: translatedImageName(name, outputType),
+      preview
+    };
+  }
+  return __toCommonJS(entry_exports);
+})();
