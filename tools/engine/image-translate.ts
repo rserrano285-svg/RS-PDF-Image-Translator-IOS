@@ -36,6 +36,7 @@ interface WordLine {
   maxH: number;
   lines?: Array<{ x: number; x1: number }>;
   drawX?: number;
+  col?: number;
 }
 
 interface NormalizedOcrLine extends OcrWord {
@@ -224,6 +225,43 @@ function groupWordLines(words: OcrWord[], relaxed = false): WordLine[] {
   lines.push(...splitLines);
   lines.sort((a, b) => a.y0 - b.y0 || a.x - b.x);
 
+  // Tablas densas: una línea del OCR puede cruzar varias columnas. Solo se parte
+  // si hay columnas claras y la línea no es un título o pie de página ancho.
+  const width = Math.max(1, ...words.map((w) => w.x + w.w));
+  const colStarts = detectColumns(words, width);
+  if (colStarts.length >= 4) {
+    const split: WordLine[] = [];
+    for (const line of lines) {
+      const cols = new Set(line.items.map((i) => columnOf(i, colStarts)));
+      if (line.x1 - line.x > width * 0.55 || cols.size <= 1) {
+        split.push({ ...line, col: cols.size === 1 ? [...cols][0] : -1 });
+        continue;
+      }
+      const byCol = new Map<number, OcrWord[]>();
+      for (const it of line.items) {
+        const c = columnOf(it, colStarts);
+        if (!byCol.has(c)) byCol.set(c, []);
+        byCol.get(c)!.push(it);
+      }
+      for (const items of byCol.values()) {
+        items.sort((a, b) => a.x - b.x);
+        split.push({
+          ...line,
+          items,
+          x: Math.min(...items.map((i) => i.x)),
+          x1: Math.max(...items.map((i) => i.x + i.w)),
+          y0: Math.min(...items.map((i) => i.y0)),
+          y1: Math.max(...items.map((i) => i.y1)),
+          h: Math.max(...items.map((i) => i.h)),
+          col: columnOf(items[0], colStarts),
+        });
+      }
+    }
+    lines.length = 0;
+    lines.push(...split);
+    lines.sort((a, b) => a.y0 - b.y0 || a.x - b.x);
+  }
+
   const paragraphs: WordLine[] = [];
   for (const line of lines) {
     let target: WordLine | null = null;
@@ -247,7 +285,7 @@ function groupWordLines(words: OcrWord[], relaxed = false): WordLine[] {
       target.x1 = Math.max(target.x1, line.x1);
       target.y1 = Math.max(target.y1, line.y1);
     } else {
-      paragraphs.push({ ...line, items: [...line.items], lines: [{ x: line.x, x1: line.x1 }] });
+      paragraphs.push({ ...line, items: [...line.items], lines: [{ x: line.x, x1: line.x1 }], col: line.col ?? -1 });
     }
   }
   return paragraphs;
@@ -267,6 +305,7 @@ export function mergeOverlappingParagraphs(paragraphs: WordLine[]): WordLine[] {
       merged = false;
       for (let i = 0; i < out.length; i += 1) {
         const q = out[i];
+        if ((current.col ?? -1) >= 0 && (q.col ?? -1) >= 0 && current.col !== q.col) continue;
         const ix = Math.max(0, Math.min(current.x1, q.x1) - Math.max(current.x, q.x));
         const iy = Math.max(0, Math.min(current.y1, q.y1) - Math.max(current.y0, q.y0));
         const smaller = Math.min((current.x1 - current.x) * (current.y1 - current.y0), (q.x1 - q.x) * (q.y1 - q.y0));
@@ -293,6 +332,7 @@ export function mergeOverlappingParagraphs(paragraphs: WordLine[]): WordLine[] {
           y0: Math.min(q.y0, current.y0),
           y1: Math.max(q.y1, current.y1),
           h: Math.max(q.h, current.h),
+          col: current.col ?? q.col,
           lines: [...(q.lines ?? []), ...(current.lines ?? [])],
         };
         out.splice(i, 1);
@@ -807,6 +847,68 @@ function medianOf(values: number[]): number {
   return sorted[Math.floor(sorted.length / 2)];
 }
 
+/**
+ * Detecta columnas de una tabla densa a partir de los x donde empieza cada celda.
+ * Devuelve [] si no hay una estructura clara (fotos, pósters, mapas): no se cambia nada.
+ */
+export function detectColumns(words: OcrWord[], width: number): number[] {
+  if (words.length < 20) return [];
+  const medH = medianOf(words.map((w) => w.h));
+  if (medH <= 0) return [];
+  const rows: Array<{ cy: number; ws: OcrWord[] }> = [];
+  for (const w of [...words].sort((a, b) => a.y0 - b.y0)) {
+    const cy = (w.y0 + w.y1) / 2;
+    const last = rows[rows.length - 1];
+    if (!last || cy - last.cy > medH * 0.9) rows.push({ cy, ws: [w] });
+    else {
+      last.ws.push(w);
+      last.cy = (last.cy * (last.ws.length - 1) + cy) / last.ws.length;
+    }
+  }
+  const bin = Math.max(6, medH * 0.6);
+  const counts = new Map<number, number>();
+  let denseRows = 0;
+  for (const r of rows) {
+    const ws = [...r.ws].sort((a, b) => a.x - b.x);
+    const starts: number[] = [];
+    ws.forEach((w, i) => {
+      const gap = i ? w.x - (ws[i - 1].x + ws[i - 1].w) : Infinity;
+      if (i === 0 || gap > medH * 1.1) starts.push(w.x);
+    });
+    if (starts.length >= 4) denseRows += 1;
+    for (const x of starts) {
+      const k = Math.round(x / bin) * bin;
+      counts.set(k, (counts.get(k) ?? 0) + 1);
+    }
+  }
+  if (denseRows < 2) return [];
+  const starts: number[] = [];
+  for (const [k, n] of [...counts.entries()].sort((a, b) => b[1] - a[1])) {
+    if (n < 2) break;
+    if (starts.every((s) => Math.abs(s - k) > width * 0.06)) starts.push(k);
+    if (starts.length >= 5) break;
+  }
+  starts.sort((a, b) => a - b);
+  if (starts.length < 4) return [];
+  const gaps: number[] = [];
+  for (let i = 0; i < starts.length - 1; i += 1) gaps.push(starts[i + 1] - starts[i]);
+  const minGap = Math.min(...gaps);
+  const maxGap = Math.max(...gaps);
+  // Columnas reales: separaciones parecidas y amplias; un pster da huecos desiguales.
+  if (minGap < width * 0.07 || maxGap > minGap * 2) return [];
+  return starts;
+}
+
+export function columnOf(word: OcrWord, starts: number[]): number {
+  let best = 0;
+  let dist = Infinity;
+  for (let i = 0; i < starts.length; i += 1) {
+    const d = Math.abs(word.x - starts[i]);
+    if (d < dist) { dist = d; best = i; }
+  }
+  return best;
+}
+
 /** Une trozos que el OCR partió en la misma línea ("CHARG" + "ES", "FO" + "UND"). */
 /** Texto pequeño y aislado en la mitad superior: suele ser el curved text del escudo de un club. */
 export function isCrestText(wd: OcrWord, all: OcrWord[], height: number): boolean {
@@ -1110,7 +1212,9 @@ export async function translateImageToCanvas(
       const boxY = Math.max(0, p.y0 - pad);
       // La caja crece hasta 35% más ancho para que quepa el texto español.
       const boxH = Math.min(paraH + pad * 2, canvas.height - boxY);
-      let boxW = Math.min(p.x1 - p.x + pad * 2 * 1.35, canvas.width - boxX);
+      // En una tabla, agrandar la caja borraría la celda de al lado.
+      const boxGrowth = p.col !== undefined && p.col >= 0 ? 1.05 : 1.35;
+      let boxW = Math.min(p.x1 - p.x + pad * 2 * boxGrowth, canvas.width - boxX);
       // Un bloque ya traducido no se borra ni se dibuja dos veces.
       if (coveredFraction({ x: boxX, y: boxY, w: boxW, h: boxH }, doneBoxes) > 0.35) continue;
 

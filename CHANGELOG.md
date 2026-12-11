@@ -1,6 +1,15 @@
 # Changelog — RS PDF Image Translator
 
-Convención RS App: un solo número de versión, el de la app (`V12`). Cada cambio sube a la V siguiente y actualiza carpeta, raíz, `404.html`, README, etiqueta y caché. Tras validar la versión nueva se eliminan las carpetas y cachés anteriores. El motor se llama siempre `image-engine.js`, sin número propio.
+Convención RS App: un solo número de versión, el de la app (`V13`). Cada cambio sube a la V siguiente y actualiza carpeta, raíz, `404.html`, README, etiqueta y caché. Tras validar la versión nueva se eliminan las carpetas y cachés anteriores. El motor se llama siempre `image-engine.js`, sin número propio.
+
+## V13 - Tablas densas sin mezclar columnas (2026-12-11)
+
+- **Causa**: en documentos con tabla de varias columnas, el OCR agrupaba palabras de celdas vecinas como una sola frase; la traducción se dibujaba encimada y mezclada.
+- **Arreglo**: `detectColumns` localiza las columnas por los x donde empieza cada celda (solo si hay 4 o 5 columnas regulares, para no afectar pósters ni mapas) y `groupWordLines` parte las líneas cruzadas por columna.
+- `mergeOverlappingParagraphs` ya no fusiona bloques de columnas distintas, y la caja de borrado no se agranda hasta la celda de al lado.
+- Títulos y notas al pie anchos se dejan como un solo bloque.
+- Prueba de regresión: `tools/engine/table-columns.test.mjs` con el OCR real del documento médico.
+- Raíz y `404.html` apuntan a V13; caché `pdf-translator-v13`.
 
 ## V12 - Traducción de capturas y texto alineado (2026-12-10)
 
