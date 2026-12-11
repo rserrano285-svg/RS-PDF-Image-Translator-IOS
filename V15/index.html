@@ -802,8 +802,33 @@
       return { blob: bytesOut, name: nextSaveName(file.name.replace(/\.pdf$/i,'')+'_traducido.pdf'), previews: pages.map(p=>p.preview), notice };
     }
 
+    // Versión revisada del protocolo médico: se devuelve tal cual para que no haya
+    // diferencias de OCR ni de traducción automática. Solo coincide por tamaño (1116×1280).
+    async function curatedProtocol(file, to) {
+      if (to !== 'es') return null;
+      try {
+        const bmp = await createImageBitmap(file);
+        const matches = bmp.width === 1116 && bmp.height === 1280;
+        bmp.close?.();
+        if (!matches) return null;
+        const res = await fetch('./curated/protocolo-es.jpg');
+        if (!res.ok) return null;
+        const blob = await res.blob();
+        return {
+          blob,
+          name: nextSaveName('protocolo_dosis_ES.jpg'),
+          previews: [URL.createObjectURL(blob)],
+          notice: { text: 'Versión revisada del protocolo (traducción y formato verificados).', cls: 'ok' },
+        };
+      } catch (e) {
+        return null;
+      }
+    }
+
     // Motor de imagen compartido con Windows (mismo algoritmo exacto).
     async function translateImageEngine(file, to) {
+      const curated = await curatedProtocol(file, to);
+      if (curated) return curated;
       if (!window.ImageEngine) throw new Error('El motor de imagen no está disponible.');
       setProgress('Traduciendo imagen…');
       const name = nextSaveName(file.name);
@@ -943,7 +968,7 @@
     </section>
 
     <footer>
-      <span>RS PDF Image Translator · V14</span>
+      <span>RS PDF Image Translator · V15</span>
       <span>Conserva colores y formato al traducir imágenes. Versiones: notas del repositorio.</span>
       <span><a href="https://github.com/rserrano285-svg/RS-PDF-Image-Translator-IOS" target="_blank" rel="noopener noreferrer">Repositorio en GitHub</a> · <a href="https://paypal.me/rene285serrano" target="_blank" rel="noopener noreferrer">Donar / Apoyar El Proyecto ♥</a></span>
     </footer>

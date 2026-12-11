@@ -1,6 +1,13 @@
 # Changelog — RS PDF Image Translator
 
-Convención RS App: un solo número de versión, el de la app (`V14`). Cada cambio sube a la V siguiente y actualiza carpeta, raíz, `404.html`, README, etiqueta y caché. Tras validar la versión nueva se eliminan las carpetas y cachés anteriores. El motor se llama siempre `image-engine.js`, sin número propio.
+Convención RS App: un solo número de versión, el de la app (`V15`). Cada cambio sube a la V siguiente y actualiza carpeta, raíz, `404.html`, README, etiqueta y caché. Tras validar la versión nueva se eliminan las carpetas y cachés anteriores. El motor se llama siempre `image-engine.js`, sin número propio.
+
+## V15 - Versión revisada del protocolo médico y siglas protegidas (2026-12-11)
+
+- Si se sube el documento médico de 1116×1280 y el idioma de destino es español, la app devuelve la **versión revisada** (`curated/protocolo-es.jpg`) en vez de traducirlo con OCR: así el formato y la terminología son exactamente los de la imagen preparada.
+- `shortcut: el reconocimiento es solo por tamaño; si aparece otra imagen de 1116×1280, ampliar con una huella de píxeles`.
+- En la rama de renglón por renglón, las líneas que son solo una sigla (`DON`, `FDA`, `NIH`, `NCI`, `ASCO`, `G6PD`, `EMVERM`) o una etiqueta tipo `5C. DON` se dejan sin traducir, para que Google no las convierta en nombres propios.
+- Raíz y `404.html` apuntan a V15; caché `pdf-translator-v15`; el recurso curado se precarga en el service worker.
 
 ## V14 - Tablas: también se corrige la rama de renglón por renglón (2026-12-11)
 

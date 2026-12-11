@@ -1347,8 +1347,12 @@ export async function translateImageToCanvas(
   const normalLineWords = normalizeOcrLines(normal.lines, normal.words);
   const socialScreenshot = normalLineWords.some((word) => isSocialMetadataLine(word.str));
   if (shouldUseLineBlocks(normalLineWords, canvas.height, socialScreenshot ? 6 : 12)) {
+    const isAcronymLabel = (str: string) =>
+      /^\s*(?:\d[A-C]?\.\s*)?(?:DON|FDA|NIH|NCI|ASCO|G6PD|EMVERM)\s*\.?\s*$/i.test(str);
     const linesForTranslation = normalLineWords.map((word) =>
-      isUrlLine(word.str) || isSocialMetadataLine(word.str) || isScreenshotMarker(word.str) ? '' : word.str
+      isUrlLine(word.str) || isSocialMetadataLine(word.str) || isScreenshotMarker(word.str) || isAcronymLabel(word.str)
+        ? ''
+        : word.str
     );
     const translatedLines = await translateLines(linesForTranslation, to);
     const centeredLineIndices = new Set<number>();

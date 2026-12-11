@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 
-const code = readFileSync(new URL('../../V14/image-engine.js', import.meta.url), 'utf8');
+const code = readFileSync(new URL('../../V15/image-engine.js', import.meta.url), 'utf8');
 const ctx = vm.createContext({ window: {}, document: {}, console });
 vm.runInContext(code + ';this.g = ImageEngine.groupWordLines;this.m = ImageEngine.mergeOverlappingParagraphs;this.d = ImageEngine.detectColumns;this.c = ImageEngine.columnOf;', ctx);
 
