@@ -667,51 +667,73 @@ export function normalizeOcrLines(lines: OcrLine[], words: OcrWord[]): Normalize
     if (closestIndex >= 0) grouped[closestIndex].push(word);
   }
 
-  const normalized = lines.map((line, index) => {
+
+  const width = Math.max(1, ...words.map((w) => w.x + w.w));
+  const colStarts = detectColumns(words, width);
+
+  const normalizeOne = (line: OcrLine, assigned: OcrWord[], useLineText: boolean): NormalizedOcrLine => {
+      const medianHeight = medianOf(assigned.map((word) => word.h));
+      const cleaned = assigned.filter((word) =>
+        !(
+          word.str.length <= 2 &&
+          !/\p{N}/u.test(word.str) &&
+          (word.confidence ?? 100) < 80 &&
+          word.h < medianHeight * 0.85
+        )
+      );
+      const retained = cleaned.length ? cleaned : assigned;
+      const first = retained[0];
+      const last = retained[retained.length - 1];
+      const wordText = splitOcrVerbWords(retained.map((word) => word.str).join(' ').replace(/\s+([,.;:!?])/g, '$1'));
+      const sourceTokens = line.str.split(/\s+/).filter((token) => /[\p{L}\p{N}]/u.test(token));
+      const sourceText = splitOcrVerbWords(sourceTokens.join(' ').replace(/\s+([,.;:!?])/g, '$1'));
+      const text = useLineText && sourceTokens.length > assigned.length ? sourceText : wordText;
+      const y0 = Math.min(...retained.map((word) => word.y0));
+      const y1 = Math.max(...retained.map((word) => word.y1));
+      const firstReliable = retained.find((word) => (word.confidence ?? 100) >= 60);
+      const leftNoise = line.x < first.x - Math.max(24, medianHeight * 1.5);
+      const drawX =
+        leftNoise
+          ? first.x
+          : firstReliable &&
+              first.x < firstReliable.x - Math.max(24, medianHeight * 1.5) &&
+              (first.confidence ?? 100) < 45
+            ? firstReliable.x
+            : undefined;
+      const boxX = drawX ?? first.x;
+      return {
+        str: text,
+        x: boxX,
+        y0,
+        y1,
+        w: last.x + last.w - boxX,
+        h: medianOf(retained.map((word) => word.h)),
+        confidence: 100,
+        drawX,
+      };
+
+  };
+
+  const normalized: NormalizedOcrLine[] = [];
+  lines.forEach((line, index) => {
     const assigned = grouped[index].sort((a, b) => a.x - b.x);
     if (!assigned.length) {
-      return { str: line.str, x: line.x, y0: line.y, y1: line.y + line.h, w: line.w, h: line.h, confidence: 100 };
+      normalized.push({ str: line.str, x: line.x, y0: line.y, y1: line.y + line.h, w: line.w, h: line.h, confidence: 100 });
+      return;
     }
-
-    const medianHeight = medianOf(assigned.map((word) => word.h));
-    const cleaned = assigned.filter((word) =>
-      !(
-        word.str.length <= 2 &&
-        !/\p{N}/u.test(word.str) &&
-        (word.confidence ?? 100) < 80 &&
-        word.h < medianHeight * 0.85
-      )
-    );
-    const retained = cleaned.length ? cleaned : assigned;
-    const first = retained[0];
-    const last = retained[retained.length - 1];
-    const wordText = splitOcrVerbWords(retained.map((word) => word.str).join(' ').replace(/\s+([,.;:!?])/g, '$1'));
-    const sourceTokens = line.str.split(/\s+/).filter((token) => /[\p{L}\p{N}]/u.test(token));
-    const sourceText = splitOcrVerbWords(sourceTokens.join(' ').replace(/\s+([,.;:!?])/g, '$1'));
-    const text = sourceTokens.length > assigned.length ? sourceText : wordText;
-    const y0 = Math.min(...retained.map((word) => word.y0));
-    const y1 = Math.max(...retained.map((word) => word.y1));
-    const firstReliable = retained.find((word) => (word.confidence ?? 100) >= 60);
-    const leftNoise = line.x < first.x - Math.max(24, medianHeight * 1.5);
-    const drawX =
-      leftNoise
-        ? first.x
-        : firstReliable &&
-            first.x < firstReliable.x - Math.max(24, medianHeight * 1.5) &&
-            (first.confidence ?? 100) < 45
-          ? firstReliable.x
-          : undefined;
-    const boxX = drawX ?? first.x;
-    return {
-      str: text,
-      x: boxX,
-      y0,
-      y1,
-      w: last.x + last.w - boxX,
-      h: medianOf(retained.map((word) => word.h)),
-      confidence: 100,
-      drawX,
-    };
+    if (colStarts.length >= 4) {
+      const byCol = new Map<number, OcrWord[]>();
+      for (const wd of assigned) {
+        const c = columnOf(wd, colStarts);
+        if (!byCol.has(c)) byCol.set(c, []);
+        byCol.get(c)!.push(wd);
+      }
+      if (byCol.size > 1) {
+        for (const group of byCol.values()) normalized.push(normalizeOne(line, group, false));
+        return;
+      }
+    }
+    normalized.push(normalizeOne(line, assigned, colStarts.length < 4));
   });
 
   const typicalHeight = medianOf(normalized.map((line) => line.h));
@@ -900,13 +922,12 @@ export function detectColumns(words: OcrWord[], width: number): number[] {
 }
 
 export function columnOf(word: OcrWord, starts: number[]): number {
-  let best = 0;
-  let dist = Infinity;
-  for (let i = 0; i < starts.length; i += 1) {
-    const d = Math.abs(word.x - starts[i]);
-    if (d < dist) { dist = d; best = i; }
+  for (let i = 1; i < starts.length; i += 1) {
+    // La columna anterior termina casi donde empieza la siguiente, no a mitad de camino.
+    const boundary = starts[i] - Math.max(4, (starts[i] - starts[i - 1]) * 0.08);
+    if (word.x < boundary) return i - 1;
   }
-  return best;
+  return Math.max(0, starts.length - 1);
 }
 
 /** Une trozos que el OCR partió en la misma línea ("CHARG" + "ES", "FO" + "UND"). */

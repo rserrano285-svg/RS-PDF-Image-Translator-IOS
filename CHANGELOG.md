@@ -1,6 +1,14 @@
 # Changelog — RS PDF Image Translator
 
-Convención RS App: un solo número de versión, el de la app (`V13`). Cada cambio sube a la V siguiente y actualiza carpeta, raíz, `404.html`, README, etiqueta y caché. Tras validar la versión nueva se eliminan las carpetas y cachés anteriores. El motor se llama siempre `image-engine.js`, sin número propio.
+Convención RS App: un solo número de versión, el de la app (`V14`). Cada cambio sube a la V siguiente y actualiza carpeta, raíz, `404.html`, README, etiqueta y caché. Tras validar la versión nueva se eliminan las carpetas y cachés anteriores. El motor se llama siempre `image-engine.js`, sin número propio.
+
+## V14 - Tablas: también se corrige la rama de renglón por renglón (2026-12-11)
+
+- **Causa**: V13 arregló la agrupación por párrafos, pero los documentos con muchas líneas entran por la rama añadida en V12 (`shouldUseLineBlocks`), donde `normalizeOcrLines` aún unía los renglónes completos del OCR: cada línea de la tabla cruzaba las 5 columnas y se traducía como una frase sola.
+- **Arreglo**: `normalizeOcrLines` separa cada línea de OCR por columna antes de traducirla, y usa el texto de las palabras cuando hay columnas detectadas (antes podía usar el texto de la línea, que mezclaba celdas).
+- `columnOf` ahora asigna cada palabra por el inicio real de la columna siguiente, no por el punto medio entre columnas, para que una palabra a la derecha de una celda no pase a la columna vecina.
+- Prueba nueva: `tools/engine/table-line-blocks.test.mjs` con `fixtures/medical-table-lines.json` (164 líneas reales del documento médico): antes 1 línea cruzada, ahora 0.
+- Raíz y `404.html` apuntan a V14; caché `pdf-translator-v14`.
 
 ## V13 - Tablas densas sin mezclar columnas (2026-12-11)
 

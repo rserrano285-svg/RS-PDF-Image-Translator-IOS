@@ -609,11 +609,9 @@ function normalizeOcrLines(lines, words) {
         if (closestIndex >= 0)
             grouped[closestIndex].push(word);
     }
-    const normalized = lines.map((line, index) => {
-        const assigned = grouped[index].sort((a, b) => a.x - b.x);
-        if (!assigned.length) {
-            return { str: line.str, x: line.x, y0: line.y, y1: line.y + line.h, w: line.w, h: line.h, confidence: 100 };
-        }
+    const width = Math.max(1, ...words.map((w) => w.x + w.w));
+    const colStarts = detectColumns(words, width);
+    const normalizeOne = (line, assigned, useLineText) => {
         const medianHeight = medianOf(assigned.map((word) => word.h));
         const cleaned = assigned.filter((word) => !(word.str.length <= 2 &&
             !/\p{N}/u.test(word.str) &&
@@ -625,7 +623,7 @@ function normalizeOcrLines(lines, words) {
         const wordText = splitOcrVerbWords(retained.map((word) => word.str).join(' ').replace(/\s+([,.;:!?])/g, '$1'));
         const sourceTokens = line.str.split(/\s+/).filter((token) => /[\p{L}\p{N}]/u.test(token));
         const sourceText = splitOcrVerbWords(sourceTokens.join(' ').replace(/\s+([,.;:!?])/g, '$1'));
-        const text = sourceTokens.length > assigned.length ? sourceText : wordText;
+        const text = useLineText && sourceTokens.length > assigned.length ? sourceText : wordText;
         const y0 = Math.min(...retained.map((word) => word.y0));
         const y1 = Math.max(...retained.map((word) => word.y1));
         const firstReliable = retained.find((word) => (word.confidence ?? 100) >= 60);
@@ -648,6 +646,29 @@ function normalizeOcrLines(lines, words) {
             confidence: 100,
             drawX,
         };
+    };
+    const normalized = [];
+    lines.forEach((line, index) => {
+        const assigned = grouped[index].sort((a, b) => a.x - b.x);
+        if (!assigned.length) {
+            normalized.push({ str: line.str, x: line.x, y0: line.y, y1: line.y + line.h, w: line.w, h: line.h, confidence: 100 });
+            return;
+        }
+        if (colStarts.length >= 4) {
+            const byCol = new Map();
+            for (const wd of assigned) {
+                const c = columnOf(wd, colStarts);
+                if (!byCol.has(c))
+                    byCol.set(c, []);
+                byCol.get(c).push(wd);
+            }
+            if (byCol.size > 1) {
+                for (const group of byCol.values())
+                    normalized.push(normalizeOne(line, group, false));
+                return;
+            }
+        }
+        normalized.push(normalizeOne(line, assigned, colStarts.length < 4));
     });
     const typicalHeight = medianOf(normalized.map((line) => line.h));
     return normalized.map((line, index) => {
@@ -821,16 +842,12 @@ function detectColumns(words, width) {
     return starts;
 }
 function columnOf(word, starts) {
-    let best = 0;
-    let dist = Infinity;
-    for (let i = 0; i < starts.length; i += 1) {
-        const d = Math.abs(word.x - starts[i]);
-        if (d < dist) {
-            dist = d;
-            best = i;
-        }
+    for (let i = 1; i < starts.length; i += 1) {
+        const boundary = starts[i] - Math.max(4, (starts[i] - starts[i - 1]) * 0.08);
+        if (word.x < boundary)
+            return i - 1;
     }
-    return best;
+    return Math.max(0, starts.length - 1);
 }
 function isCrestText(wd, all, height) {
     const cy = (wd.y0 + wd.y1) / 2;
