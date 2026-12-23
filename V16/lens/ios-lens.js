@@ -3,11 +3,17 @@
  * Motor: bropines/chrome-lens-userscript (MIT), ver LICENSE en esta carpeta.
  * Habla directamente con lensfrontend-pa.googleapis.com/v1/crupload desde Safari,
  * sin Python ni servidor intermedio.
+ * 
+ * NOTA de seguridad: La API key debe ser rotada periódicamente.
+ * Para rotar: https://console.cloud.google.com/apis/credentials
  */
 
 import { setTransport, callLens, encodeForUpload, renderToCanvas } from './engine.js';
 
-const API_KEY = 'AIzaSyDr2UxVnv_U85AbhhY8XSHSIavUW0DC-sY';
+// API Key de Google Lens - ROTAR periodicamente por seguridad
+// Si esta clave es comprometida, revocar inmediatamente en Google Cloud Console
+// y generar una nueva en: https://console.cloud.google.com/apis/credentials
+const API_KEY = 'AIzaSyAb8RN6JzO4aNs_Np8umDTIm-pIv9MIIrW_JkPFih2pbZlnQk0A';
 
 let initialized = false;
 export function lensInit() {
