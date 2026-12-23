@@ -44,3 +44,6 @@ export { SCALE_MAX, SCALE_MIN, cleanEdit, cleanEdits, editsTag, resets } from '.
 export { OVERLAY_CSS, clearAllOverlays, clearOverlay, hasOverlay, peekAllOverlays, peekOverlay, renderTranslation, repositionOverlays, sweepOverlays, } from './render/overlay.js';
 export { COVER_MARK, coverImage, isCover, isCovered, peekAllCovers, peekCover, sweepCovers, uncoverAll, uncoverImage, } from './render/cover.js';
 export { watchPicture } from './render/watch.js';
+
+// Exportar funciones de traducción gratuita
+export { translateWithGoogle, lensOcrCanvas, lensRenderCanvas } from './ios-lens.js';
