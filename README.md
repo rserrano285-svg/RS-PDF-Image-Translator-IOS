@@ -6,8 +6,8 @@ Es una aplicación **separada** de `RS Video Translator iOS` (video) y de `RS-PD
 
 ## Qué hace
 
-- **PDF**: renderiza cada página con `pdf.js`, traduce las líneas, tapa el texto original con su color de fondo y dibuja la traducción sobre la página; luego genera un PDF nuevo con `pdf-lib`. Conserva diagramas, imágenes y layout.
-- **Imágenes**: reconoce el texto con `tesseract.js`, lo traduce y lo dibuja sobre la imagen, manteniendo JPEG, PNG o WebP; otros formatos se guardan como PNG.
+- **PDF**: renderiza cada página con `pdf.js` y la traduce con **Google Lens** (mismo motor que la app de Windows), sin servidor intermedio; recom-pone el PDF con `pdf-lib` conservando el tamaño original.
+- **Imágenes**: reconoce y traduce el texto con **Google Lens**, dibujando la traducción sobre el original (con el fondo limpiado por Lens), manteniendo JPEG, PNG o WebP; otros formatos se guardan como PNG.
 - En documentos densos, conserva los renglones y las viñetas para evitar que el texto traducido se encime.
 - 16 idiomas de destino, tema claro/oscuro, vista previa antes de guardar y límite de 20 páginas pensado para iPhone.
 
@@ -18,15 +18,14 @@ Abre la PWA (en HTTPS, o por HTTP en la misma Wi‑Fi), elige un PDF o imagen, s
 ## Limitaciones
 
 - En Safari los PDFs largos y el OCR consumen memoria: el límite es 20 páginas y conviene usar archivos pequeños.
-- La traducción usa el mismo endpoint público de Google que la app de Windows; requiere conexión.
-- Los modelos de OCR y las librerías se descargan la primera vez y se guardan en caché; iOS puede liberar esa memoria si faltara espacio.
-- No hay servidor ni cuentas: no se guarda nada en la nube.
+- La traducción usa el endpoint de Google Lens (el mismo que Chrome y la app de Windows); requiere conexión y **envía las imágenes a Google**.
+- No hay servidor ni cuentas: el navegador habla directamente con Lens, no se guarda nada en la nube propia.
 
 ## Versión y acceso
 
-Versión actual: **V15** (ver [CHANGELOG.md](CHANGELOG.md) y las notas de la versión en el repositorio) - https://rserrano285-svg.github.io/RS-PDF-Image-Translator-IOS/V15/
+Versión actual: **V16** (ver [CHANGELOG.md](CHANGELOG.md) y las notas de la versión en el repositorio) - https://rserrano285-svg.github.io/RS-PDF-Image-Translator-IOS/V16/
 
-Convención RS App: hay **un solo número de versión**, el de la app (`V15`). Al cambiar algo se sube a la V siguiente (`V16`, `V17`…): se crea la carpeta de versión, se actualizan la raíz, el `404.html`, el `README.md`, el `CHANGELOG.md`, la etiqueta de la interfaz y el caché del service worker. Después de validar la versión nueva, se eliminan las carpetas anteriores y sus cachés. El motor siempre se llama `image-engine.js`, sin número propio; dentro de cada carpeta los iconos y los archivos tampoco llevan número.
+Convención RS App: hay **un solo número de versión**, el de la app (`V16`). Al cambiar algo se sube a la V siguiente (`V16`, `V17`…): se crea la carpeta de versión, se actualizan la raíz, el `404.html`, el `README.md`, el `CHANGELOG.md`, la etiqueta de la interfaz y el caché del service worker. Después de validar la versión nueva, se eliminan las carpetas anteriores y sus cachés. El motor siempre se llama `image-engine.js`, sin número propio; dentro de cada carpeta los iconos y los archivos tampoco llevan número.
 
 Los cambios de cada versión están en [CHANGELOG.md](CHANGELOG.md).
 

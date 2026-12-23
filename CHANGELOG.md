@@ -1,6 +1,14 @@
 # Changelog — RS PDF Image Translator
 
-Convención RS App: un solo número de versión, el de la app (`V15`). Cada cambio sube a la V siguiente y actualiza carpeta, raíz, `404.html`, README, etiqueta y caché. Tras validar la versión nueva se eliminan las carpetas y cachés anteriores. El motor se llama siempre `image-engine.js`, sin número propio.
+Convención RS App: un solo número de versión, el de la app (`V16`). Cada cambio sube a la V siguiente y actualiza carpeta, raíz, `404.html`, README, etiqueta y caché. Tras validar la versión nueva se eliminan las carpetas y cachés anteriores. El motor se llama siempre `image-engine.js`, sin número propio.
+
+## V16 - Motor Google Lens directo desde Safari (2026-12-23)
+
+- Imágenes y PDFs usan **Google Lens** (`bropines/chrome-lens-userscript`, MIT, incluido en `V16/lens/`), el mismo motor que la app de Windows, llamando a `lensfrontend-pa.googleapis.com/v1/crupload` directamente desde el navegador sin Python ni servidor.
+- En PDFs, cada página renderizada pasa por Lens (con borrado de fondo e inpainting del servidor) y se recom-pone el PDF conservando el tamaño de página.
+- En imágenes, `window.__iosOcr` ahora devuelve las cajas de Lens en píxeles al motor compartido `image-engine.js`.
+- Se retiró `tesseract.js`. Raíz y `404.html` apuntan a V16; caché `pdf-translator-v16`; el service worker cachea también los módulos locales de Lens.
+- Requiere internet; las imágenes se envían a Google. Endpoint no documentado: puede cambiar.
 
 ## V15 - Versión revisada del protocolo médico y siglas protegidas (2026-12-11)
 
