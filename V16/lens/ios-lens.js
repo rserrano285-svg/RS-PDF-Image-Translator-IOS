@@ -15,10 +15,63 @@ const TESS_LANG = {
 let workerPromise = null;
 let currentLangs = '';
 
-function setProgress(text) {
+const OCR_BAR_CSS = `
+#ocr-status{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);
+width:min(340px,calc(100% - 32px));z-index:9999;background:rgba(15,23,42,.95);color:#e8eef7;
+border:1px solid rgba(96,165,250,.35);border-radius:14px;padding:12px 14px;box-shadow:0 12px 32px rgba(0,0,0,.35);
+font:600 13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;backdrop-filter:blur(12px)}
+#ocr-status .ocr-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+#ocr-status .ocr-bar{height:6px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}
+#ocr-status .ocr-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#3b82f6,#8b5cf6);
+animation:ocr-slide 1.1s linear infinite}
+@keyframes ocr-slide{0%{transform:translateX(-100%)}100%{transform:translateX(320%)}}`;
+
+function ensureStatusUi() {
+  if (document.getElementById('ocr-status')) return;
+  const st = document.createElement('style');
+  st.textContent = OCR_BAR_CSS;
+  document.head.appendChild(st);
+  const box = document.createElement('div');
+  box.id = 'ocr-status';
+  box.style.display = 'none';
+  box.innerHTML = '<div class="ocr-row"><span id="ocr-label">OCR 0%</span><span id="ocr-pct">0%</span></div><div class="ocr-bar"><i></i></div>';
+  (document.body || document.documentElement).appendChild(box);
+}
+
+function showOcrStatus(label, pct) {
+  ensureStatusUi();
+  const box = document.getElementById('ocr-status');
+  box.style.display = 'block';
+  document.getElementById('ocr-label').textContent = label;
+  document.getElementById('ocr-pct').textContent = pct == null ? '' : Math.round(pct) + '%';
+}
+
+function hideOcrStatus() {
+  const box = document.getElementById('ocr-status');
+  if (box) box.style.display = 'none';
+}
+
+const OCR_STAGES = [
+  ['loading tesseract core', 0, 15],
+  ['initializing tesseract', 0, 15],
+  ['loading language traineddata', 15, 55],
+  ['initializing api', 55, 65],
+  ['recognizing text', 65, 100],
+];
+
+function setProgress(text, m) {
   const el = document.getElementById('progress-text');
   const box = document.getElementById('progress');
   if (el && box) { box.classList.add('on'); el.textContent = text; }
+  if (m) {
+    const stage = OCR_STAGES.find(([s]) => m.status?.includes(s));
+    if (stage) {
+      const pct = stage[1] + (m.progress || 0) * (stage[2] - stage[1]);
+      showOcrStatus('OCR ' + Math.round(pct) + '%', pct);
+      return;
+    }
+  }
+  showOcrStatus(text, null);
 }
 
 function loadScript(src) {
@@ -35,7 +88,7 @@ function loadScript(src) {
 }
 
 export async function lensInit() {
-  document.title = 'RS PDF Image Translator · OCR v16d';
+  document.title = 'RS PDF Image Translator · OCR v16e';
   if (!workerPromise) {
     workerPromise = loadScript(TESSERACT_CDN)
       .then((T) => T.createWorker('eng', 1, {
@@ -309,6 +362,8 @@ function drawFitted(ctx, text, x, y, w, h, base, color, bold, shadow) {
 }
 
 export async function lensRenderCanvas(canvas, to, from = '') {
+  showOcrStatus('OCR 0%', 0);
+  try {
   const ocr = await lensOcrCanvas(canvas, { source: from, target: to });
   const usable = ocr.lines.filter(shouldTranslate);
   if (!usable.length) throw new Error('No se encontró texto traducible con OCR.');
@@ -319,6 +374,7 @@ export async function lensRenderCanvas(canvas, to, from = '') {
   const ctx = out.getContext('2d');
   ctx.drawImage(canvas, 0, 0);
 
+  showOcrStatus('Traduciendo…', 100);
   const translated = new Array(usable.length);
   let idx = 0;
   await Promise.all(Array.from({ length: Math.min(4, usable.length) }, async () => {
@@ -357,5 +413,11 @@ export async function lensRenderCanvas(canvas, to, from = '') {
   });
 
   if (!painted) throw new Error('No se pudo traducir ningún renglón. Revisa el idioma y la conexión.');
+  showOcrStatus('OCR 100%', 100);
+  setTimeout(hideOcrStatus, 900);
   return { canvas: out, text: translated.filter(Boolean).join('\n') };
+  } catch (e) {
+    hideOcrStatus();
+    throw e;
+  }
 }
