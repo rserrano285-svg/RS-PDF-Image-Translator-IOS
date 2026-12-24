@@ -35,6 +35,7 @@ function loadScript(src) {
 }
 
 export async function lensInit() {
+  document.title = 'RS PDF Image Translator · OCR v16d';
   if (!workerPromise) {
     workerPromise = loadScript(TESSERACT_CDN)
       .then((T) => T.createWorker('eng', 1, {
