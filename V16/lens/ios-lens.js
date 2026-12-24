@@ -88,7 +88,7 @@ function loadScript(src) {
 }
 
 export async function lensInit() {
-  document.title = 'RS PDF Image Translator · OCR v16f';
+  document.title = 'RS PDF Image Translator · OCR v16g';
   if (!workerPromise) {
     workerPromise = loadScript(TESSERACT_CDN)
       .then((T) => T.createWorker('eng', 1, {
@@ -260,7 +260,7 @@ function eraseBox(ctx, bx, by, bw, bh) {
   const sample = (c) => {
     const l = lum(c);
     minL = Math.min(minL, l); maxL = Math.max(maxL, l);
-    return l;
+    return c;
   };
   for (let py = 0; py < h; py++) {
     L.push(sample(colorAt(d, w, h, 0, py)));
