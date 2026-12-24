@@ -4,7 +4,7 @@ Convención RS App: un solo número de versión, el de la app (`V17`). Cada camb
 
 ## V17 - Lens del commit 12fb49d con diagnóstico (2026-12-24)
 
-- Se crea `V17/` a partir de `12fb49d:V16` sin borrar `V16` (ambas versiones siguen accesibles).
+- Se crea `V17/` a partir de `12fb49d:V16` y, tras validarla, se eliminan las carpetas anteriores (`V15`, `V16`); el service worker de V17 borra las cachés `pdf-translator-v*` antiguas al activarse.
 - `V17/lens/ios-lens.js` y `V17/lens/engine.js` son los del commit `12fb49d`, no los de `bd9fb7b`.
 - Si Lens falla, se muestra en pantalla el estado HTTP, el `Content-Type` y el inicio de la respuesta, con cualquier clave redactada; en fallo de red/CORS se indica `Load failed / CORS`.
 - Raíz y `404.html` apuntan a V17; caché `pdf-translator-v17`; etiqueta de interfaz y README en V17.
