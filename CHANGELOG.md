@@ -1,6 +1,13 @@
 # Changelog — RS PDF Image Translator
 
-Convención RS App: un solo número de versión, el de la app (`V16`). Cada cambio sube a la V siguiente y actualiza carpeta, raíz, `404.html`, README, etiqueta y caché. Tras validar la versión nueva se eliminan las carpetas y cachés anteriores. El motor se llama siempre `image-engine.js`, sin número propio.
+Convención RS App: un solo número de versión, el de la app (`V17`). Cada cambio sube a la V siguiente y actualiza carpeta, raíz, `404.html`, README, etiqueta y caché. Tras validar la versión nueva se eliminan las carpetas y cachés anteriores. El motor se llama siempre `image-engine.js`, sin número propio.
+
+## V17 - Lens del commit 12fb49d con diagnóstico (2026-12-24)
+
+- Se crea `V17/` a partir de `12fb49d:V16` sin borrar `V16` (ambas versiones siguen accesibles).
+- `V17/lens/ios-lens.js` y `V17/lens/engine.js` son los del commit `12fb49d`, no los de `bd9fb7b`.
+- Si Lens falla, se muestra en pantalla el estado HTTP, el `Content-Type` y el inicio de la respuesta, con cualquier clave redactada; en fallo de red/CORS se indica `Load failed / CORS`.
+- Raíz y `404.html` apuntan a V17; caché `pdf-translator-v17`; etiqueta de interfaz y README en V17.
 
 ## V16 - Motor Google Lens directo desde Safari (2026-12-23)
 
