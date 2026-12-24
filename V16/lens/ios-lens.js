@@ -257,21 +257,24 @@ function eraseBox(ctx, bx, by, bw, bh) {
   const d = area.data;
   const L = [], R = [], T = [], B = [];
   let minL = 1, maxL = 0, rough = 0, nRough = 0;
-  const sample = (c, prev) => {
+  const sample = (c) => {
     const l = lum(c);
     minL = Math.min(minL, l); maxL = Math.max(maxL, l);
-    if (prev) { rough += Math.abs(l - prev); nRough++; }
     return l;
   };
-  let prev = null;
   for (let py = 0; py < h; py++) {
-    const l = colorAt(d, w, h, 0, py), r = colorAt(d, w, h, w - 1, py);
-    L.push(l); R.push(r); prev = sample(l, prev); prev = sample(r, prev);
+    L.push(sample(colorAt(d, w, h, 0, py)));
+    R.push(sample(colorAt(d, w, h, w - 1, py)));
   }
-  prev = null;
   for (let px = 0; px < w; px++) {
-    const t = colorAt(d, w, h, px, 0), b = colorAt(d, w, h, px, h - 1);
-    T.push(t); B.push(b); prev = sample(t, prev); prev = sample(b, prev);
+    T.push(sample(colorAt(d, w, h, px, 0)));
+    B.push(sample(colorAt(d, w, h, px, h - 1)));
+  }
+  for (const edge of [L, R, T, B]) {
+    for (let i = 1; i < edge.length; i++) {
+      rough += Math.abs(lum(edge[i]) - lum(edge[i - 1]));
+      nRough++;
+    }
   }
   const roughness = nRough ? rough / nRough : 0;
   // Fondo texturado: no se puede reconstruir sin inpainting de Lens → dejar original.
