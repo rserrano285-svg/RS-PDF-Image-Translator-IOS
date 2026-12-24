@@ -88,7 +88,7 @@ function loadScript(src) {
 }
 
 export async function lensInit() {
-  document.title = 'RS PDF Image Translator · OCR v16e';
+  document.title = 'RS PDF Image Translator · OCR v16f';
   if (!workerPromise) {
     workerPromise = loadScript(TESSERACT_CDN)
       .then((T) => T.createWorker('eng', 1, {
@@ -243,29 +243,39 @@ const hex2 = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padSt
 const toHex = (c) => `#${hex2(c.r)}${hex2(c.g)}${hex2(c.b)}`;
 const lum = (c) => (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 255;
 
-// Borra el texto original: si el fondo es liso usa su color dominante;
-// si hay degradado (banners rojo/azul) interpola los bordes en vez de poner una caja blanca.
+// Borra el texto original SOLO si el fondo es liso o un degradado suave.
+// Si hay textura (foto, mapa, escudo, pinceladas), devuelve null y el original queda intacto.
 function eraseBox(ctx, bx, by, bw, bh) {
   const pad = 3;
   const x = Math.max(0, Math.floor(bx - pad));
   const y = Math.max(0, Math.floor(by - pad));
   const w = Math.min(ctx.canvas.width - x, Math.ceil(bw + pad * 2));
   const h = Math.min(ctx.canvas.height - y, Math.ceil(bh + pad * 2));
-  if (w <= 1 || h <= 1) return { r: 255, g: 255, b: 255 };
+  if (w <= 1 || h <= 1) return null;
   const area = readRect(ctx, x, y, w, h);
-  if (!area) return { r: 255, g: 255, b: 255 };
+  if (!area) return null;
   const d = area.data;
   const L = [], R = [], T = [], B = [];
-  let minL = 1, maxL = 0;
-  const sample = (c) => { const l = lum(c); minL = Math.min(minL, l); maxL = Math.max(maxL, l); };
+  let minL = 1, maxL = 0, rough = 0, nRough = 0;
+  const sample = (c, prev) => {
+    const l = lum(c);
+    minL = Math.min(minL, l); maxL = Math.max(maxL, l);
+    if (prev) { rough += Math.abs(l - prev); nRough++; }
+    return l;
+  };
+  let prev = null;
   for (let py = 0; py < h; py++) {
     const l = colorAt(d, w, h, 0, py), r = colorAt(d, w, h, w - 1, py);
-    L.push(l); R.push(r); sample(l); sample(r);
+    L.push(l); R.push(r); prev = sample(l, prev); prev = sample(r, prev);
   }
+  prev = null;
   for (let px = 0; px < w; px++) {
     const t = colorAt(d, w, h, px, 0), b = colorAt(d, w, h, px, h - 1);
-    T.push(t); B.push(b); sample(t); sample(b);
+    T.push(t); B.push(b); prev = sample(t, prev); prev = sample(b, prev);
   }
+  const roughness = nRough ? rough / nRough : 0;
+  // Fondo texturado: no se puede reconstruir sin inpainting de Lens → dejar original.
+  if (roughness > 0.045 || (maxL - minL > 0.14 && roughness > 0.025)) return null;
   if (maxL - minL < 0.14) {
     const buckets = new Map();
     for (let py = 0; py < h; py += Math.max(1, Math.floor(h / 12))) {
@@ -296,7 +306,7 @@ function eraseBox(ctx, bx, by, bw, bh) {
     }
   }
   ctx.putImageData(out, x, y);
-  return lum({ r: (L[0].r + R[0].r + T[0].r + B[0].r) / 4, g: (L[0].g + R[0].g + T[0].g + B[0].g) / 4, b: (L[0].b + R[0].b + T[0].b + B[0].b) / 4 });
+  return { r: (L[0].r + R[0].r + T[0].r + B[0].r) / 4, g: (L[0].g + R[0].g + T[0].g + B[0].g) / 4, b: (L[0].b + R[0].b + T[0].b + B[0].b) / 4 };
 }
 
 // Color de la tinta original: el color dominante que se aleja del fondo.
@@ -318,9 +328,10 @@ function inkColor(ctx, x, y, w, h, bg) {
     }
   }
   const best = [...buckets.values()].sort((a, b) => b.n - a.n)[0];
-  return best && best.n / Math.max(1, total) >= 0.012
-    ? { r: best.r / best.n, g: best.g / best.n, b: best.b / best.n }
-    : null;
+  const ratio = best ? best.n / Math.max(1, total) : 0;
+  return ratio >= 0.012
+    ? { color: { r: best.r / best.n, g: best.g / best.n, b: best.b / best.n }, ratio }
+    : { color: null, ratio };
 }
 
 function isMostlyUpper(s) {
@@ -329,9 +340,10 @@ function isMostlyUpper(s) {
   return letters.filter((c) => c === c.toUpperCase() && c !== c.toLowerCase()).length / letters.length > 0.75;
 }
 
-function drawFitted(ctx, text, x, y, w, h, base, color, bold, shadow) {
+function drawFitted(ctx, text, x, y, w, h, base, color, bold, shadow, headline) {
   const words = text.split(/\s+/).filter(Boolean);
-  const font = (size) => `${bold ? 'bold ' : ''}${size}px ${bold ? 'Impact, "Arial Black", "Arial Narrow", sans-serif' : 'Arial, Helvetica, sans-serif'}`;
+  const family = headline ? 'Impact, "Arial Black", "Arial Narrow", sans-serif' : 'Arial, Helvetica, sans-serif';
+  const font = (size) => `${bold ? 'bold ' : ''}${size}px ${family}`;
   const layout = (size) => {
     ctx.font = font(size);
     const rows = [];
@@ -386,33 +398,44 @@ export async function lensRenderCanvas(canvas, to, from = '') {
   }));
 
   let painted = 0;
+  const doneBoxes = [];
   usable.forEach((line, i) => {
     const outText = (translated[i] || '').trim();
     if (!outText || outText.toLowerCase() === line.str.trim().toLowerCase()) return;
+    // Recuadros gigantes suelen ser varias líneas juntas: dejar el original.
+    if (line.h > canvas.height * 0.16 || (line.w > canvas.width * 0.96 && line.h > 40)) return;
     const pad = Math.max(2, Math.round(line.h * 0.16));
     const bx = Math.max(0, Math.floor(line.x - pad));
     const by = Math.max(0, Math.floor(line.y0 - pad));
     const bw = Math.min(canvas.width - bx, Math.ceil(line.w + pad * 2));
     const bh = Math.min(canvas.height - by, Math.ceil(line.h + pad * 2));
     if (bw <= 2 || bh <= 2) return;
+    if (doneBoxes.some((b) => {
+      const ix = Math.max(0, Math.min(bx + bw, b.x + b.w) - Math.max(bx, b.x));
+      const iy = Math.max(0, Math.min(by + bh, b.y + b.h) - Math.max(by, b.y));
+      return ix * iy > 0.3 * Math.min(bw * bh, b.w * b.h);
+    })) return;
     const bg = eraseBox(ctx, bx, by, bw, bh);
+    if (!bg) return; // fondo texturado: conservar el original intacto
     const ink = inkColor(ctx, bx, by, bw, bh, bg);
-    const color = ink && Math.abs(lum(ink) - lum(bg)) > 0.22
-      ? toHex(ink)
+    const color = ink.color && Math.abs(lum(ink.color) - lum(bg)) > 0.22
+      ? toHex(ink.color)
       : (lum(bg) < 0.5 ? '#ffffff' : '#111111');
-    const bold = isMostlyUpper(line.str) || isMostlyUpper(outText) || lum(color) > 0.8;
+    const headline = isMostlyUpper(line.str) && line.h >= 24;
+    const bold = headline || isMostlyUpper(outText) || ink.ratio > 0.22;
     const shadow = lum(color) > 0.8 && lum(bg) < 0.65;
     ctx.save();
     ctx.beginPath();
     ctx.rect(bx, by, bw, bh);
     ctx.clip();
     drawFitted(ctx, outText, line.x, line.y0, Math.min(canvas.width - line.x, Math.max(line.w, bw)), bh,
-      line.h * (bold ? 1.3 : 1.15), color, bold, shadow);
+      line.h * (bold ? 1.3 : 1.15), color, bold, shadow, headline);
     ctx.restore();
+    doneBoxes.push({ x: bx, y: by, w: bw, h: bh });
     painted++;
   });
 
-  if (!painted) throw new Error('No se pudo traducir ningún renglón. Revisa el idioma y la conexión.');
+  // Si ningún renglón era seguro de repintar, devolver la imagen original intacta.
   showOcrStatus('OCR 100%', 100);
   setTimeout(hideOcrStatus, 900);
   return { canvas: out, text: translated.filter(Boolean).join('\n') };
